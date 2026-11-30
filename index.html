@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مارو ستور | تسوق أونلاين</title>
+<meta name="description" content="مارو ستور - متجر إلكتروني: ملابس، أدوات منزلية، أدوات طبية وأكثر. اطلب أونلاين وادفع بالتحويل.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+<nav class="topbar">
+  <a class="logo" href="./"><span class="mark">🛍️</span> مارو ستور</a>
+  <div class="searchwrap">
+    <input id="search" type="search" placeholder="ابحث عن منتج..." autocomplete="off">
+    <span class="sicon">🔍</span>
+  </div>
+  <button class="cartbtn" id="cartBtn">السلة <span class="count" id="cartCount">0</span></button>
+</nav>
+
+<section class="hero" id="hero">
+  <div class="card">
+    <img src="assets/hero.jpg" alt="مارو ستور">
+    <div class="h-text">
+      <h1>كل اللي تحتاجه في مكان واحد</h1>
+      <p>ملابس، أدوات منزلية، أدوات طبية وأكثر — اطلب أونلاين بسهولة والدفع بالتحويل.</p>
+    </div>
+  </div>
+</section>
+
+<div class="cats" id="cats"></div>
+<div class="similar-title" id="simTitle" style="display:none"></div>
+<main class="grid" id="grid"></main>
+
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer">
+  <header>سلة التسوق <button class="x" id="closeDrawer">✕</button></header>
+  <div class="citems" id="citems"></div>
+  <div class="totalrow"><span>الإجمالي</span><span id="cartTotal">0 ج.م</span></div>
+  <button class="checkoutbtn" id="checkoutBtn">إتمام الشراء</button>
+</aside>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <button class="x" id="closeModal">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<footer>
+  <div style="font-weight:900;color:#fff;font-size:1.1rem">مارو ستور</div>
+  <div class="wa" id="waList"></div>
+  <div>تواصل معنا على واتساب لأي استفسار</div>
+  <div style="margin-top:8px;opacity:.6">© مارو ستور</div>
+</footer>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
