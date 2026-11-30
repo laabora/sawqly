@@ -185,15 +185,16 @@ async function submitOrder() {
     const { error: upErr } = await sb.storage.from('order-proofs').upload(path, proofFile, { contentType: proofFile.type });
     if (upErr) throw upErr;
     const proofUrl = SUPABASE_URL + '/storage/v1/object/public/order-proofs/' + path;
-    const { data: ord, error: oErr } = await sb.from('orders').insert({ buyer_name: name, buyer_phone: phone, proof_url: proofUrl }).select().single();
+    const orderId = crypto.randomUUID();
+    const { error: oErr } = await sb.from('orders').insert({ id: orderId, buyer_name: name, buyer_phone: phone, proof_url: proofUrl });
     if (oErr) throw oErr;
-    const items = cartItems().map(({ p, qty }) => ({ order_id: ord.id, product_id: p.id, qty }));
+    const items = cartItems().map(({ p, qty }) => ({ order_id: orderId, product_id: p.id, qty }));
     const { error: iErr } = await sb.from('order_items').insert(items);
     if (iErr) throw iErr;
     state.cart = {}; saveCart();
     $('#modalBody').innerHTML = `
       <div class="success"><div class="big">✅</div><h2>تم استلام طلبك!</h2>
-      <p>سيراجع المشرفون إثبات التحويل وسيتم تأكيد طلبك. رقم الطلب:<br><b style="direction:ltr">${ord.id.slice(0, 8)}</b></p>
+      <p>سيراجع المشرفون إثبات التحويل وسيتم تأكيد طلبك. رقم الطلب:<br><b style="direction:ltr">${orderId.slice(0, 8)}</b></p>
       <button class="submit" onclick="closeModal()">تم</button></div>`;
   } catch (e) {
     console.error(e);
