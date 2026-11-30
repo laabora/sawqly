@@ -263,4 +263,7 @@ async function renderAdmins() {
 window.delAdmin = async id => { if (confirm('إزالة هذا المشرف؟')) { await sb.from('admins').delete().eq('id', id); renderAdmins(); } };
 window.delInvite = async email => { await sb.from('admin_invites').delete().eq('email', email); renderAdmins(); };
 
-boot();
+boot().catch(() => {
+  $('#authBox').style.display = '';
+  $('#authErr').style.display = ''; $('#authErr').textContent = 'حصل خطأ في التحميل. حدّث الصفحة أو جرّب شبكة تانية.';
+});
