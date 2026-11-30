@@ -146,6 +146,12 @@ function openCheckout() {
     <h2>إتمام الطلب</h2>
     <div class="f"><label>الاسم</label><input id="bname" placeholder="اسمك الكامل"></div>
     <div class="f"><label>رقم الموبايل (اختياري)</label><input id="bphone" inputmode="tel" placeholder="01xxxxxxxxx" style="direction:ltr;text-align:right"></div>
+    <label style="font-weight:800;font-size:.9rem">عنوان التسليم بالتفصيل (مطلوب):</label>
+    <div class="f"><label>المحافظة</label><input id="bgov" placeholder="مثال: كفر الشيخ"></div>
+    <div class="f"><label>المنطقة / المدينة / المركز</label><input id="barea" placeholder="مثال: دسوق"></div>
+    <div class="f"><label>الشارع</label><input id="bstreet" placeholder="اسم الشارع"></div>
+    <div class="f"><label>العمارة / رقم المبنى والشقة</label><input id="bbuilding" placeholder="مثال: عمارة 5، الدور الثالث، شقة 9"></div>
+    <div class="f"><label>أقرب علامة مميزة</label><input id="blandmark" placeholder="مثال: بجوار مسجد النور"></div>
     <label style="font-weight:800;font-size:.9rem">حوّل إجمالي الطلب <b style="color:var(--coral-d)">${egp(cartTotal())}</b> على أي رقم من:</label>
     <div class="paylist">${state.payments.map(p => `
       <div class="payrow"><span class="lbl">${esc(p.label)}</span><span class="num">${esc(p.number)}</span>
@@ -176,7 +182,10 @@ function closeModal() { $('#modal').classList.remove('open'); }
 
 async function submitOrder() {
   const name = $('#bname').value.trim(), phone = $('#bphone').value.trim();
+  const gov = $('#bgov').value.trim(), area = $('#barea').value.trim(), street = $('#bstreet').value.trim(),
+        building = $('#bbuilding').value.trim(), landmark = $('#blandmark').value.trim();
   if (!name) { toast('اكتب اسمك أولًا'); return; }
+  if (!gov || !area || !street || !building || !landmark) { toast('اكتب عنوان التسليم كاملًا بالتفصيل'); return; }
   if (!proofFile) { toast('ارفع صورة إثبات التحويل'); return; }
   const btn = $('#submitOrder'); btn.disabled = true; btn.textContent = 'جاري إرسال الطلب...';
   try {
@@ -186,7 +195,7 @@ async function submitOrder() {
     if (upErr) throw upErr;
     const proofUrl = SUPABASE_URL + '/storage/v1/object/public/order-proofs/' + path;
     const orderId = crypto.randomUUID();
-    const { error: oErr } = await sb.from('orders').insert({ id: orderId, buyer_name: name, buyer_phone: phone, proof_url: proofUrl });
+    const { error: oErr } = await sb.from('orders').insert({ id: orderId, buyer_name: name, buyer_phone: phone, proof_url: proofUrl, address_gov: gov, address_area: area, address_street: street, address_building: building, address_landmark: landmark });
     if (oErr) throw oErr;
     const items = cartItems().map(({ p, qty }) => ({ order_id: orderId, product_id: p.id, qty }));
     const { error: iErr } = await sb.from('order_items').insert(items);
