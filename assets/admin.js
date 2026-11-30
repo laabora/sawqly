@@ -30,7 +30,7 @@ async function boot() {
   showInviteHint();
   const { data: { session } } = await sb.auth.getSession();
   if (session) { await enter(session.user); } else { $('#authBox').style.display = ''; }
-  sb.auth.onAuthStateChange((e) => { if (e === 'SIGNED_OUT') location.reload(); });
+  sb.auth.onAuthStateChange((e) => { if (e === 'SIGNED_OUT') { if (window._stayAfterSignOut) { window._stayAfterSignOut = false; return; } location.reload(); } });
 }
 
 async function enter(user) {
@@ -38,6 +38,7 @@ async function enter(user) {
   if (!adm) {
     $('#authErr').style.display = ''; $('#authErr').textContent = await notAdminMsg();
     $('#authBox').style.display = '';
+    window._stayAfterSignOut = true;
     await sb.auth.signOut();
     return;
   }
