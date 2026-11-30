@@ -10,7 +10,7 @@ const TABS = [['orders','الطلبات'],['products','المنتجات'],['cats
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   if (session) { await enter(session.user); } else { $('#authBox').style.display = ''; }
-  sb.auth.onAuthStateChange((_e, s) => { if (!s) location.reload(); });
+  sb.auth.onAuthStateChange((e) => { if (e === 'SIGNED_OUT') location.reload(); });
 }
 
 async function enter(user) {
