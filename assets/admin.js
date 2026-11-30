@@ -39,7 +39,7 @@ $('#signupBtn').onclick = async () => {
   const email = $('#aemail').value.trim(), password = $('#apass').value;
   if (!email || password.length < 6) { $('#authErr').style.display = ''; $('#authErr').textContent = 'اكتب إيميل صحيح وكلمة سر 6 أحرف على الأقل'; return; }
   const { data, error } = await sb.auth.signUp({ email, password });
-  if (error) { $('#authErr').style.display = ''; $('#authErr').textContent = 'تعذر إنشاء الحساب: ' + error.message; return; }
+  if (error) { $('#authErr').style.display = ''; $('#authErr').textContent = 'تعذر إنشاء الحساب. تأكد أن الإيميل مضاف من المشرف الرئيسي وأن كلمة السر 6 أحرف على الأقل'; return; }
   if (data.session) { enter(data.session.user); }
   else { $('#authErr').style.display = ''; $('#authErr').textContent = 'تم إنشاء الحساب، سجّل دخولك الآن'; }
 };
@@ -105,7 +105,9 @@ async function renderProducts() {
         <div class="f"><label>اسم المنتج</label><input id="pname"></div>
         <div class="f"><label>القسم</label><select id="pcat"><option value="">بدون قسم</option>${(cats || []).map(c => `<option value="${c.id}">${esc(c.name_ar)}</option>`).join('')}</select></div>
         <div class="f"><label>السعر (ج.م)</label><input id="pprice" type="number" min="0" step="0.01" style="direction:ltr"></div>
-        <div class="f"><label>صورة المنتج</label><input id="pimg" type="file" accept="image/*"></div>
+        <div class="f"><label>صورة المنتج</label><input id="pimg" type="file" accept="image/*" hidden>
+        <button type="button" class="btn ghost" id="pimgBtn" style="width:100%">اختيار صورة 📷</button>
+        <div class="muted" id="pimgName" style="margin-top:4px"></div></div>
       </div>
       <div class="f"><label>الوصف</label><textarea id="pdesc" rows="2"></textarea></div>
       <div class="grid2">
@@ -127,6 +129,8 @@ async function renderProducts() {
         <button class="btn danger sm" onclick="delP('${p.id}')">حذف</button>
       </div>`).join('') || '<div class="empty">لا توجد منتجات بعد</div>'}</div>`;
   $('#saveP').onclick = () => saveProduct();
+  $('#pimgBtn').onclick = () => $('#pimg').click();
+  $('#pimg').onchange = () => { $('#pimgName').textContent = $('#pimg').files[0] ? '✅ ' + $('#pimg').files[0].name : ''; };
   $('#cancelE').onclick = renderProducts;
   window._prods = prods || [];
 }
