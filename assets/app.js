@@ -1,4 +1,4 @@
-/* ساوقلي ستور — storefront */
+/* Sawqly Store — storefront */
 const state = { products: [], categories: [], payments: [], wa: [], cart: {}, cat: 'all', q: '' };
 
 const $ = s => document.querySelector(s);
