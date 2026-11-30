@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
 <title>لوحة إدارة ساوقلي ستور</title>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="assets/app.css">
 <style>
 body{background:#f4efe8}
@@ -39,7 +39,7 @@ h2.pt{color:var(--teal-d);font-size:1.05rem;margin-bottom:12px;display:flex;alig
 .prooflink{font-size:.8rem;color:var(--teal);font-weight:700}
 .muted{color:var(--muted);font-size:.85rem}
 </style>
-<script src="assets/supabase.min.js"></script>
+<script defer src="assets/supabase.min.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -67,7 +67,7 @@ h2.pt{color:var(--teal-d);font-size:1.05rem;margin-bottom:12px;display:flex;alig
   </div>
 </div>
 <div class="toast" id="toast"></div>
-<script src="assets/config.js"></script>
-<script src="assets/admin.js?v=2"></script>
+<script defer src="assets/config.js"></script>
+<script defer src="assets/admin.js?v=2"></script>
 </body>
 </html>
