@@ -1,4 +1,4 @@
-/* مارو ستور — storefront */
+/* ساوقلي ستور — storefront */
 const state = { products: [], categories: [], payments: [], wa: [], cart: {}, cat: 'all', q: '' };
 
 const $ = s => document.querySelector(s);
@@ -103,8 +103,8 @@ function renderGrid() {
 function esc(s) { return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 /* cart */
-function loadCart() { try { state.cart = JSON.parse(localStorage.getItem('maro_cart') || '{}'); } catch { state.cart = {}; } }
-function saveCart() { localStorage.setItem('maro_cart', JSON.stringify(state.cart)); renderCart(); }
+function loadCart() { try { state.cart = JSON.parse(localStorage.getItem('sawqly_cart') || '{}'); } catch { state.cart = {}; } }
+function saveCart() { localStorage.setItem('sawqly_cart', JSON.stringify(state.cart)); renderCart(); }
 function addCart(id) { state.cart[id] = (state.cart[id] || 0) + 1; saveCart(); toast('تمت الإضافة للسلة ✓'); openDrawer(); }
 function buyNow(id) { state.cart = { [id]: 1 }; saveCart(); openCheckout(); }
 function setQty(id, q) { if (q <= 0) delete state.cart[id]; else state.cart[id] = q; saveCart(); }
