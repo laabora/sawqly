@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>لوحة إدارة مارو ستور</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+body{background:#f4efe8}
+.wrap{max-width:960px;margin:0 auto;padding:20px 16px 80px}
+.authbox{max-width:400px;margin:60px auto;background:#fff;border-radius:18px;padding:28px;box-shadow:0 6px 24px rgba(15,82,87,.10)}
+.authbox h1{font-size:1.3rem;color:var(--teal-d);text-align:center;margin-bottom:16px}
+.authbox .hint{font-size:.82rem;color:var(--muted);text-align:center;margin-top:10px}
+.authbox .err{background:#fdecea;color:#b3261e;border-radius:8px;padding:8px 12px;font-size:.85rem;margin-top:10px;display:none}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.tab{background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:7px 18px;font-weight:800;font-size:.88rem;position:relative}
+.tab.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.tab .bdg{position:absolute;top:-7px;left:-7px;background:var(--coral);color:#fff;border-radius:50%;min-width:20px;height:20px;font-size:.72rem;display:grid;place-items:center;font-weight:900}
+.panel{background:#fff;border-radius:16px;padding:18px;box-shadow:0 3px 14px rgba(15,82,87,.07)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0}
+.row:last-child{border-bottom:none}
+.row .grow{flex:1;min-width:140px}
+.row .th2{width:46px;height:46px;border-radius:10px;background:#f2ece3;overflow:hidden;display:grid;place-items:center;flex:none}
+.row .th2 img{width:100%;height:100%;object-fit:cover}
+.btn{background:var(--teal);color:#fff;border-radius:10px;padding:7px 16px;font-weight:800;font-size:.85rem}
+.btn.coral{background:var(--coral)}
+.btn.ghost{background:#fff;border:1.5px solid var(--line);color:var(--ink)}
+.btn.danger{background:#fdecea;color:#b3261e}
+.btn.sm{padding:4px 12px;font-size:.78rem}
+h2.pt{color:var(--teal-d);font-size:1.05rem;margin-bottom:12px;display:flex;align-items:center;gap:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.head .ttl{font-weight:900;font-size:1.25rem;color:var(--teal-d);display:flex;align-items:center;gap:8px}
+.new{font-weight:900;color:var(--coral-d)}
+.done-txt{color:var(--muted);text-decoration:line-through}
+.prooflink{font-size:.8rem;color:var(--teal);font-weight:700}
+.muted{color:var(--muted);font-size:.85rem}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="authbox" id="authBox" style="display:none">
+    <h1>🛍️ لوحة إدارة مارو ستور</h1>
+    <div class="f"><label>البريد الإلكتروني</label><input id="aemail" type="email" style="direction:ltr"></div>
+    <div class="f"><label>كلمة السر</label><input id="apass" type="password" style="direction:ltr"></div>
+    <button class="submit" id="loginBtn">تسجيل الدخول</button>
+    <button class="btn ghost" id="signupBtn" style="width:100%;margin-top:8px">إنشاء حساب مشرف جديد</button>
+    <div class="err" id="authErr"></div>
+    <div class="hint">إنشاء الحساب متاح فقط للإيميلات اللي المشرف الرئيسي أضافها مسبقًا.</div>
+  </div>
+
+  <div id="app" style="display:none">
+    <div class="head">
+      <div class="ttl">🛍️ لوحة إدارة مارو ستور</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="muted" id="who"></span>
+        <a class="btn ghost sm" href="./" target="_blank">المتجر</a>
+        <button class="btn danger sm" id="logout">خروج</button>
+      </div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="panel" id="panel"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="assets/config.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>
