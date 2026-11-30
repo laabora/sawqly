@@ -7,7 +7,27 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 let me = null, tab = 'orders', lastNewCount = 0;
 const TABS = [['orders','الطلبات'],['products','المنتجات'],['cats','الأقسام'],['payments','أرقام التحويل'],['wa','أرقام الواتساب'],['admins','المشرفون']];
 
+async function invitedEmails() {
+  try {
+    const { data } = await sb.rpc('pending_invite_emails');
+    return data || [];
+  } catch (e) { return []; }
+}
+async function showInviteHint() {
+  const emails = await invitedEmails();
+  if (emails.length) {
+    $('.authbox .hint').innerHTML = 'إنشاء الحساب متاح فقط للإيميلات المضافة مسبقًا. الإيميل المضاف حاليًا: <b style="direction:ltr;display:inline-block">' + esc(emails.join(' ، ')) + '</b>';
+  }
+}
+async function notAdminMsg() {
+  const emails = await invitedEmails();
+  return emails.length
+    ? 'الإيميل ده مش مضاف كمشرف. أنشئ حساب جديد بالإيميل المضاف في الدعوة: ' + emails.join(' ، ')
+    : 'هذا الحساب ليس مشرفًا. اطلب من المشرف الرئيسي إضافة إيميلك أولًا.';
+}
+
 async function boot() {
+  showInviteHint();
   const { data: { session } } = await sb.auth.getSession();
   if (session) { await enter(session.user); } else { $('#authBox').style.display = ''; }
   sb.auth.onAuthStateChange((e) => { if (e === 'SIGNED_OUT') location.reload(); });
@@ -16,7 +36,7 @@ async function boot() {
 async function enter(user) {
   const { data: adm } = await sb.from('admins').select('id').eq('id', user.id).maybeSingle();
   if (!adm) {
-    $('#authErr').style.display = ''; $('#authErr').textContent = 'هذا الحساب ليس مشرفًا. اطلب من المشرف الرئيسي إضافة إيميلك أولًا.';
+    $('#authErr').style.display = ''; $('#authErr').textContent = await notAdminMsg();
     $('#authBox').style.display = '';
     await sb.auth.signOut();
     return;
