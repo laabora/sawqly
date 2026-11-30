@@ -1,4 +1,4 @@
-/* مارو ستور — admin panel */
+/* ساوقلي ستور — admin panel */
 const $ = s => document.querySelector(s);
 const egp = n => (Math.round(n * 100) / 100).toLocaleString('en-EG') + ' ج.م';
 const esc = s => (s == null ? '' : String(s)).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
