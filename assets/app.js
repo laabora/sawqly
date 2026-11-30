@@ -1,4 +1,4 @@
-/* Sawqly Store — storefront */
+/* Vexora — storefront */
 const state = { products: [], categories: [], payments: [], wa: [], cart: {}, cat: 'all', q: '' };
 
 const $ = s => document.querySelector(s);
