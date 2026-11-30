@@ -80,6 +80,7 @@ async function renderOrders(quiet) {
           <span class="muted"> · ${new Date(o.created_at).toLocaleString('ar-EG')}</span></div>
         <div class="muted">${(byOrder[o.id] || []).map(i => `${esc(i.name_snapshot)} × ${i.qty} (${egp(i.unit_price)})`).join('، ')}</div>
         <div><b>${egp(o.total)}</b> ${o.proof_url ? `· <a class="prooflink" href="${o.proof_url}" target="_blank">📷 صورة التحويل</a>` : ''}</div>
+        ${o.address_gov ? `<div class="muted">📍 ${esc(o.address_gov)} — ${esc(o.address_area || '')} — شارع ${esc(o.address_street || '')} — ${esc(o.address_building || '')} — علامة: ${esc(o.address_landmark || '')}</div>` : ''}
       </div>
       ${o.status === 'new'
         ? `<button class="btn sm" onclick="markDone('${o.id}')">تم التأكيد ✓</button>`
