@@ -7,23 +7,9 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 let me = null, tab = 'orders', lastNewCount = 0;
 const TABS = [['orders','الطلبات'],['products','المنتجات'],['cats','الأقسام'],['payments','أرقام التحويل'],['wa','أرقام الواتساب'],['admins','المشرفون']];
 
-async function invitedEmails() {
-  try {
-    const { data } = await sb.rpc('pending_invite_emails');
-    return data || [];
-  } catch (e) { return []; }
-}
-async function showInviteHint() {
-  const emails = await invitedEmails();
-  if (emails.length) {
-    $('.authbox .hint').innerHTML = 'إنشاء الحساب متاح فقط للإيميلات المضافة مسبقًا. الإيميل المضاف حاليًا: <b style="direction:ltr;display:inline-block">' + esc(emails.join(' ، ')) + '</b>';
-  }
-}
+async function showInviteHint() {}
 async function notAdminMsg() {
-  const emails = await invitedEmails();
-  return emails.length
-    ? 'الإيميل ده مش مضاف كمشرف. أنشئ حساب جديد بالإيميل المضاف في الدعوة: ' + emails.join(' ، ')
-    : 'هذا الحساب ليس مشرفًا. اطلب من المشرف الرئيسي إضافة إيميلك أولًا.';
+  return 'الإيميل ده مش مدعو كمشرف. اطلب من المشرف الرئيسي إضافة إيميلك أولًا.';
 }
 
 async function boot() {
