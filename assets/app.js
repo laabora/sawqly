@@ -1,5 +1,5 @@
 /* Vexora — storefront */
-const state = { products: [], categories: [], payments: [], wa: [], settings: { shipping_fee: 0, free_shipping_min: null }, quote: { discount: 0, shipping: 0, code: null }, cart: {}, cat: 'all', q: '' };
+const state = { products: [], categories: [], payments: [], wa: [], settings: { shipping_fee: 0, free_shipping_min: null }, quote: { discount: 0, shipping: 0, code: null }, cart: {}, cat: 'all', q: '', ratings: {}, favs: [], onlyFavs: false, sold: [], banners: [], pages: {} };
 
 const $ = s => document.querySelector(s);
 const egp = n => (Math.round(n * 100) / 100).toLocaleString('en-EG') + ' ج.م';
@@ -35,17 +35,25 @@ function similar(p) {
 }
 
 async function load() {
-  const [{ data: prods }, { data: cats }, { data: pays }, { data: was }, { data: sett }] = await Promise.all([
+  const [{ data: prods }, { data: cats }, { data: pays }, { data: was }, { data: sett }, { data: rat }, { data: bans }, { data: sold }, { data: pgs }] = await Promise.all([
     sb.from('products_public').select('*').eq('active', true).order('created_at', { ascending: false }),
     sb.from('categories').select('*').order('sort').order('name_ar'),
     sb.from('payment_numbers').select('*').eq('active', true).order('sort'),
     sb.from('whatsapp_numbers').select('*').eq('active', true).order('sort'),
     sb.from('settings').select('*').eq('id', 1).maybeSingle(),
+    sb.from('product_ratings').select('*'),
+    sb.from('banners').select('*').eq('active', true).order('sort').order('created_at'),
+    sb.rpc('best_sellers', { p_limit: 8 }),
+    sb.from('pages').select('slug,title,body'),
   ]);
+  state.ratings = {}; (rat || []).forEach(r => state.ratings[r.product_id] = r);
+  state.banners = bans || []; state.sold = sold || [];
+  state.pages = {}; (pgs || []).forEach(g => state.pages[g.slug] = g);
+  try { state.favs = JSON.parse(localStorage.getItem('vex_favs') || '[]'); } catch { state.favs = []; }
   if (sett) state.settings = sett;
   state.products = prods || []; state.categories = cats || [];
   state.payments = pays || []; state.wa = was || [];
-  renderCats(); renderGrid(); renderWa(); loadCart(); renderCart();
+  renderBanners(); renderCats(); renderHome(); renderGrid(); renderWa(); loadCart(); renderCart();
 }
 
 function renderCats() {
@@ -55,11 +63,16 @@ function renderCats() {
     const b = document.createElement('button');
     b.className = 'chip' + (state.cat === id ? ' on' : '');
     b.textContent = name;
-    b.onclick = () => { state.cat = id; renderCats(); renderGrid(); };
+    b.onclick = () => { state.cat = id; state.onlyFavs = false; renderCats(); renderHome(); renderGrid(); };
     el.appendChild(b);
   };
   mk('all', 'الكل');
   state.categories.forEach(c => mk(c.id, c.name_ar));
+  const fb = document.createElement('button');
+  fb.className = 'chip fav' + (state.onlyFavs ? ' on' : '');
+  fb.textContent = '❤️ المفضلة' + (state.favs.length ? ' (' + state.favs.length + ')' : '');
+  fb.onclick = () => { state.onlyFavs = !state.onlyFavs; if (state.onlyFavs) state.cat = 'all'; renderCats(); renderHome(); renderGrid(); };
+  el.appendChild(fb);
 }
 
 function priceHtml(p) {
@@ -70,7 +83,7 @@ function priceHtml(p) {
 
 function renderGrid() {
   const grid = $('#grid'), simT = $('#simTitle');
-  let list = state.products.filter(p => state.cat === 'all' || p.category_id === state.cat);
+  let list = state.products.filter(p => (state.cat === 'all' || p.category_id === state.cat) && (!state.onlyFavs || state.favs.includes(p.id)));
   let title = '';
   if (state.q) {
     const hits = list.filter(p => matches(p, state.q));
@@ -83,15 +96,16 @@ function renderGrid() {
   }
   simT.style.display = title ? '' : 'none'; simT.textContent = title;
   if (!list.length) {
-    grid.innerHTML = `<div class="empty">${state.products.length ? 'لا توجد منتجات هنا حاليًا' : 'المنتجات قادمة قريبًا بإذن الله 🛍️'}</div>`;
+    grid.innerHTML = `<div class="empty">${state.onlyFavs ? 'لسه ما ضفتش منتجات للمفضلة. اضغط على ❤️ في أي منتج.' : state.products.length ? 'لا توجد منتجات هنا حاليًا' : 'المنتجات قادمة قريبًا بإذن الله 🛍️'}</div>`;
     return;
   }
   grid.innerHTML = list.map(p => `
-    <div class="pcard">
-      <div class="img">${p.image_url ? `<img src="${p.image_url}" alt="" loading="lazy">` : '🛍️'}</div>
+    <div class="pcard" id="card-${p.id}">
+      <div class="img">${p.image_url ? `<img src="${p.image_url}" alt="" loading="lazy">` : '🛍️'}<button class="favbtn${state.favs.includes(p.id) ? ' on' : ''}" aria-label="المفضلة" onclick="toggleFav('${p.id}')">${state.favs.includes(p.id) ? '❤️' : '🤍'}</button></div>
       <div class="body">
         ${p.category_name ? `<span class="cat">${p.category_name}</span>` : ''}
         <h3>${esc(p.name)}</h3>
+        ${ratingHtml(p.id)}
         ${p.description ? `<div class="desc">${esc(p.description)}</div>` : ''}
         <div class="price">${priceHtml(p)}</div>
         ${(p.sizes || []).length ? `<select class="opt" id="sz-${p.id}"><option value="">اختر المقاس</option>${p.sizes.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
@@ -105,6 +119,85 @@ function renderGrid() {
     </div>`).join('');
 }
 
+function ratingHtml(id) {
+  const r = state.ratings[id];
+  return `<button class="rate" onclick="openReviews('${id}')">${r ? `<span class="stars">★</span> <b>${Number(r.avg_rating).toFixed(1)}</b> <span class="muted2">(${r.cnt} تقييم)</span>` : '<span class="muted2">☆ كن أول من يقيّم</span>'}</button>`;
+}
+function toggleFav(id) {
+  const i = state.favs.indexOf(id);
+  if (i >= 0) state.favs.splice(i, 1); else state.favs.push(id);
+  localStorage.setItem('vex_favs', JSON.stringify(state.favs));
+  renderCats(); renderGrid();
+}
+function mini(p) {
+  return `<div class="mini" onclick="gotoProduct('${p.id}')"><div class="mi">${p.image_url ? `<img src="${p.image_url}" alt="" loading="lazy">` : '🛍️'}</div><div class="mn">${esc(p.name)}</div><div class="mp">${egp(p.effective_price)}</div></div>`;
+}
+function renderHome() {
+  const el = $('#home'), show = state.cat === 'all' && !state.q && !state.onlyFavs;
+  let h = '';
+  if (show) {
+    const best = state.sold.map(s => state.products.find(p => p.id === s.product_id)).filter(Boolean);
+    if (best.length) h += `<h2 class="sec">🔥 الأكثر مبيعًا</h2><div class="hrow">${best.map(mini).join('')}</div>`;
+    if (state.products.length >= 4) h += `<h2 class="sec">✨ وصل حديثًا</h2><div class="hrow">${state.products.slice(0, 8).map(mini).join('')}</div>`;
+    if (h) h += `<h2 class="sec">كل المنتجات</h2>`;
+  }
+  el.innerHTML = h;
+}
+function gotoProduct(id) {
+  const c = document.getElementById('card-' + id); if (!c) return;
+  c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1800);
+}
+/* banners */
+let bIdx = 0, bTimer = null;
+function renderBanners() {
+  const el = $('#banners'); clearInterval(bTimer);
+  if (!state.banners.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="bwrap">${state.banners.map((b, i) => `<div class="bslide${i === 0 ? ' on' : ''}">${b.image_url ? `<img src="${b.image_url}" alt="">` : ''}<div class="bt"><b>${esc(b.title)}</b>${b.subtitle ? `<span>${esc(b.subtitle)}</span>` : ''}</div></div>`).join('')}${state.banners.length > 1 ? `<div class="bdots">${state.banners.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div>`;
+  bIdx = 0;
+  if (state.banners.length > 1) bTimer = setInterval(() => {
+    const sl = el.querySelectorAll('.bslide'), dt = el.querySelectorAll('.bdots i');
+    sl[bIdx].classList.remove('on'); dt[bIdx].classList.remove('on');
+    bIdx = (bIdx + 1) % sl.length; sl[bIdx].classList.add('on'); dt[bIdx].classList.add('on');
+  }, 4000);
+}
+/* reviews */
+async function openReviews(id) {
+  const p = state.products.find(x => x.id === id); if (!p) return;
+  $('#modal').classList.add('open');
+  $('#modalBody').innerHTML = `<h2>تقييمات: ${esc(p.name)}</h2><div id="rvlist" class="muted2">جاري التحميل...</div>
+    <div class="rvform"><label style="font-weight:800">أضف تقييمك</label>
+    <div class="starpick" id="starpick">${[1,2,3,4,5].map(n => `<button type="button" data-n="${n}">☆</button>`).join('')}</div>
+    <div class="f"><input id="rvname" maxlength="40" placeholder="اسمك"></div>
+    <div class="f"><textarea id="rvtext" rows="2" maxlength="500" placeholder="رأيك في المنتج (اختياري)"></textarea></div>
+    <button class="submit" id="rvgo">إرسال التقييم</button></div>`;
+  let rating = 0;
+  document.querySelectorAll('#starpick button').forEach(b => b.onclick = () => { rating = +b.dataset.n; document.querySelectorAll('#starpick button').forEach(x => { x.textContent = +x.dataset.n <= rating ? '★' : '☆'; x.classList.toggle('on', +x.dataset.n <= rating); }); });
+  const load = async () => {
+    const { data } = await sb.from('reviews').select('name,rating,comment,created_at').eq('product_id', id).eq('hidden', false).order('created_at', { ascending: false }).limit(30);
+    $('#rvlist').innerHTML = (data || []).length ? data.map(r => `<div class="rv"><div><b>${esc(r.name)}</b> <span class="stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span></div>${r.comment ? `<div>${esc(r.comment)}</div>` : ''}</div>`).join('') : 'لا توجد تقييمات بعد.';
+  };
+  load();
+  $('#rvgo').onclick = async () => {
+    const done = JSON.parse(localStorage.getItem('vex_rated') || '[]');
+    if (done.includes(id)) { toast('قيّمت المنتج ده قبل كده'); return; }
+    const name = $('#rvname').value.trim();
+    if (!rating) { toast('اختر عدد النجوم'); return; }
+    if (!name) { toast('اكتب اسمك'); return; }
+    const { error } = await sb.from('reviews').insert({ product_id: id, name, rating, comment: $('#rvtext').value.trim() || null });
+    if (error) { toast('تعذر إرسال التقييم'); return; }
+    done.push(id); localStorage.setItem('vex_rated', JSON.stringify(done));
+    toast('شكرًا على تقييمك ✓');
+    const { data: rat } = await sb.from('product_ratings').select('*'); state.ratings = {}; (rat || []).forEach(r => state.ratings[r.product_id] = r);
+    renderGrid(); closeModal();
+  };
+}
+/* info pages */
+function openPage(slug) {
+  const g = state.pages[slug]; if (!g) return;
+  $('#modal').classList.add('open');
+  $('#modalBody').innerHTML = `<h2>${esc(g.title)}</h2><div class="pgbody">${esc(g.body)}</div>`;
+}
 function esc(s) { return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 /* cart */
@@ -280,7 +373,7 @@ function renderWa() {
     `<a href="https://wa.me/${w.number.replace(/[^\d]/g, '')}" target="_blank" rel="noopener">📱 ${esc(w.label)}</a>`).join('');
 }
 
-$('#search').addEventListener('input', e => { state.q = e.target.value; renderGrid(); });
+$('#search').addEventListener('input', e => { state.q = e.target.value; renderHome(); renderGrid(); });
 $('#cartBtn').onclick = openDrawer;
 $('#closeDrawer').onclick = closeDrawer;
 $('#overlay').onclick = closeDrawer;
@@ -303,5 +396,6 @@ function openTrack() {
   };
 }
 document.querySelectorAll('.trackBtn').forEach(b => b.onclick = openTrack);
+document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => openPage(b.dataset.page));
 
 load();
