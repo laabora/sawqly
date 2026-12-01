@@ -305,10 +305,11 @@ async function renderSettings() {
     <div class="f"><label>سعر الشحن (ج.م) — اكتب 0 للشحن المجاني</label><input id="sf" type="number" min="0" step="0.01" style="direction:ltr" value="${s ? s.shipping_fee : 0}"></div>
     <div class="f"><label>شحن مجاني عند طلب بقيمة (ج.م) أو أكثر — اتركه فاضي لو مفيش</label><input id="sm" type="number" min="0" step="0.01" style="direction:ltr" value="${s && s.free_shipping_min != null ? s.free_shipping_min : ''}"></div>
     <div class="f"><label>شريط الإعلان أعلى المتجر (اتركه فاضي لإخفائه)</label><input id="stx" maxlength="160" value="${esc(s && s.ticker_text || '')}" placeholder="مثال: خصم 20% لآخر اليوم"></div>
+    <div class="f"><label>الحد الأدنى للطلب (ج.م) — اتركه فاضي لو مفيش</label><input id="smo" type="number" min="0" step="0.01" style="direction:ltr" value="${s && s.min_order != null ? s.min_order : ''}"></div>
     <button class="btn coral" id="saveS">حفظ</button></div>
     <div class="muted" style="margin-top:8px">الشحن حاليًا سعر واحد (بداية من كفر الشيخ). الحد الأدنى للشحن المجاني يُحسب بعد خصم الكوبون.</div>`;
   $('#saveS').onclick = async () => {
-    const { error } = await sb.from('settings').update({ shipping_fee: parseFloat($('#sf').value) || 0, free_shipping_min: $('#sm').value === '' ? null : parseFloat($('#sm').value), ticker_text: $('#stx').value.trim() || null }).eq('id', 1);
+    const { error } = await sb.from('settings').update({ shipping_fee: parseFloat($('#sf').value) || 0, free_shipping_min: $('#sm').value === '' ? null : parseFloat($('#sm').value), ticker_text: $('#stx').value.trim() || null, min_order: $('#smo').value === '' ? null : parseFloat($('#smo').value) }).eq('id', 1);
     toast(error ? 'تعذر الحفظ' : 'تم الحفظ ✓');
   };
 }
@@ -325,6 +326,10 @@ async function renderProducts() {
   editId = null; imgFile = null;
   $('#panel').innerHTML = `
     <h2 class="pt">المنتجات (${(prods || []).length})</h2>
+    <div class="panel" style="background:var(--cream);margin-bottom:14px"><b>⬆️ رفع منتجات من ملف CSV</b>
+      <div class="muted" style="margin:4px 0">من Excel: احفظ الملف بصيغة «CSV UTF-8». الأعمدة: الاسم، السعر، الوصف، القسم، سعر الخصم، المقاسات، الألوان، الكمية (الاسم والسعر إجباريين). الصور بتتضاف بعد كده من كل منتج.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" onclick="csvTemplate()">⬇️ نموذج الملف</button>
+      <label class="btn sm" style="cursor:pointer">اختيار ملف<input id="csvf" type="file" accept=".csv,text/csv" style="display:none"></label></div><div id="csvres" style="margin-top:8px"></div></div>
     <div class="panel" style="background:var(--cream);margin-bottom:14px">
       <h2 class="pt" id="formTitle">إضافة منتج جديد</h2>
       <div class="grid2">
@@ -601,3 +606,47 @@ async function renderReports() {
     ${dd.map((d, i) => `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="width:62px;font-size:.85rem">${days[i]}</span><div style="flex:1;background:#eee;border-radius:8px;height:16px"><div style="width:${Math.round(d.s / maxS * 100)}%;background:var(--teal,#5b2a9e);height:16px;border-radius:8px"></div></div><span style="min-width:90px;font-size:.8rem">${egp(d.s)} (${d.n})</span></div>`).join('')}
     <div class="muted" style="margin-top:10px">الأرقام دي إيرادات (إجمالي ما دفعه العملاء). الربح الصافي محتاج سعر شراء كل منتج، وده مش مسجل في المتجر حاليًا.</div>`;
 }
+
+/* ---------- bulk CSV import ---------- */
+const CSV_H = ['الاسم', 'السعر', 'الوصف', 'القسم', 'سعر الخصم', 'المقاسات', 'الألوان', 'الكمية'];
+window.csvTemplate = () => {
+  const t = '\ufeff' + CSV_H.join(',') + '\r\n' + 'تيشرت قطن,150,قطن 100%,ملابس,120,"S,M,L","أبيض,أسود",20\r\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv;charset=utf-8' })); a.download = 'vexora-products-template.csv'; document.body.appendChild(a); a.click(); a.remove();
+};
+function parseCsv(txt) {
+  txt = txt.replace(/^\ufeff/, ''); const rows = []; let row = [], f = '', q = false;
+  const first = txt.split('\n')[0], sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (q) { if (ch === '"') { if (txt[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === sep) { row.push(f); f = ''; }
+    else if (ch === '\n') { row.push(f.replace(/\r$/, '')); rows.push(row); row = []; f = ''; }
+    else f += ch;
+  }
+  if (f || row.length) { row.push(f.replace(/\r$/, '')); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim()));
+}
+document.addEventListener('change', async e => {
+  if (!e.target || e.target.id !== 'csvf' || !e.target.files[0]) return;
+  const rows = parseCsv(await e.target.files[0].text()), head = rows.shift() || [];
+  const idx = n => head.findIndex(h => h.trim() === n);
+  const ix = { name: idx('الاسم'), price: idx('السعر'), desc: idx('الوصف'), cat: idx('القسم'), disc: idx('سعر الخصم'), sz: idx('المقاسات'), cl: idx('الألوان'), st: idx('الكمية') };
+  if (ix.name < 0 || ix.price < 0) { $('#csvres').innerHTML = '<div class="notice">الملف لازم يبدأ بصف عناوين فيه «الاسم» و«السعر». حمّل النموذج.</div>'; return; }
+  const { data: cats } = await sb.from('categories').select('id,name_ar'); const cm = {}; (cats || []).forEach(c => cm[c.name_ar.trim()] = c.id);
+  const ok = [], bad = [];
+  rows.forEach((r, i) => {
+    const g = k => (ix[k] >= 0 ? (r[ix[k]] || '').trim() : ''), price = parseFloat(g('price')), disc = g('disc') ? parseFloat(g('disc')) : null, stock = g('st') === '' ? null : parseInt(g('st'));
+    if (!g('name') || isNaN(price) || price < 0) { bad.push(i + 2); return; }
+    if (disc != null && (isNaN(disc) || disc < 0 || disc >= price)) { bad.push(i + 2); return; }
+    if (stock != null && (isNaN(stock) || stock < 0)) { bad.push(i + 2); return; }
+    ok.push({ name: g('name'), price, description: g('desc') || null, category_id: cm[g('cat')] || null, discount_price: disc, sizes: splitList(g('sz')), colors: splitList(g('cl')), stock });
+  });
+  window._csvOk = ok;
+  $('#csvres').innerHTML = `<div>✅ ${ok.length} منتج جاهز للرفع${bad.length ? ` · ⚠️ صفوف فيها مشكلة وهتتخطى: ${bad.join('، ')}` : ''}</div>${ok.length ? '<button class="btn coral sm" style="margin-top:6px" onclick="csvGo()">رفع المنتجات الآن</button>' : ''}`;
+});
+window.csvGo = async () => {
+  const ok = window._csvOk || []; if (!ok.length) return;
+  const { error } = await sb.from('products').insert(ok);
+  toast(error ? 'تعذر الرفع' : 'تم رفع ' + ok.length + ' منتج ✓'); if (!error) renderProducts();
+};
