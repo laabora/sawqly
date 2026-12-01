@@ -541,3 +541,4 @@ function shareStore(kind) {
   else if (kind === 'fb') window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank', 'noopener');
   else if (navigator.share) navigator.share({ title: 'Vexora', text: msg, url }).catch(() => {});
 }
+ 
