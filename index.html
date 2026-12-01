@@ -7,11 +7,12 @@
 <meta name="description" content="Vexora - متجر إلكتروني: ملابس، أدوات منزلية، أدوات طبية وأكثر. اطلب أونلاين وادفع بالتحويل.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="assets/app.css?v=9">
+<link rel="stylesheet" href="assets/app.css?v=10">
 <script defer src="assets/supabase.min.js"></script>
 <link rel="icon" href="assets/favicon-32.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="theme-color" content="#5b2a9e"><link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
+<script>try{if(localStorage.getItem("vx_theme")==="dark")document.body.classList.add("dark")}catch(e){}</script>
 <div class="installbar" id="installBar" style="display:none"><a class="il" href="install.html">📲 رابط تحميل متجر <bdi>Vexora</bdi></a><button id="installBtn">تثبيت</button></div>
 <nav class="topbar">
   <a class="logo" href="./"><span class="mark"><img src="assets/logo-mark-96.png" alt="" width="36" height="36"></span> <bdi>Vexora</bdi></a>
@@ -19,6 +20,7 @@
     <input id="search" type="search" placeholder="ابحث عن منتج..." autocomplete="off">
     <span class="sicon">🔍</span>
   </div>
+  <button class="themebtn" id="themeBtn" aria-label="الوضع الليلي">🌙</button>
   <button class="cartbtn" id="cartBtn">السلة <span class="count" id="cartCount">0</span></button>
 </nav>
 
@@ -35,6 +37,11 @@
 <div id="banners"></div>
 <div class="trackrow"><button class="trackBtn">📦 تتبع طلبك</button></div>
 <div class="cats" id="cats"></div>
+<div class="sortbar" id="sortbar">
+  <span class="lbl">ترتيب:</span>
+  <select id="sortSel"><option value="">الافتراضي</option><option value="new">الأحدث</option><option value="pa">الأقل سعرًا</option><option value="pd">الأعلى سعرًا</option><option value="rt">الأعلى تقييمًا</option></select>
+  <span class="lbl">السعر:</span><input id="pmin" type="number" min="0" inputmode="numeric" placeholder="من"><input id="pmax" type="number" min="0" inputmode="numeric" placeholder="إلى">
+</div>
 <div class="similar-title" id="simTitle" style="display:none"></div>
 <div class="homewrap" id="home"></div>
 <main class="grid" id="grid"></main>
@@ -66,6 +73,6 @@
 </footer>
 
 <script defer src="assets/config.js"></script>
-<script defer src="assets/app.js?v=9"></script>
+<script defer src="assets/app.js?v=10"></script>
 </body>
 </html>
