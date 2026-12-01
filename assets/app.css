@@ -144,3 +144,8 @@ footer .wa a{background:rgba(255,255,255,.1);color:#fff;text-decoration:none;bor
 .rvform textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:8px}
 .pgbody{white-space:pre-wrap;line-height:1.9}
 footer .flink{background:none;color:#fff;text-decoration:underline;font-size:.9rem;margin:0 6px}
+
+.installbar{background:#2f1060;color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:.88rem;font-weight:700}
+.installbar span{flex:1}
+.installbar button{background:var(--coral);color:#fff;border-radius:16px;padding:5px 16px;font-weight:800;font-size:.85rem}
+.installbar .ix{background:none;padding:2px 6px;font-size:1rem}
