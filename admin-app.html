@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>إدارة Vexora - تثبيت ودخول</title>
+<link rel="manifest" href="admin.webmanifest"><meta name="theme-color" content="#5b2a9e">
+<link rel="icon" href="assets/favicon-32.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<style>*{box-sizing:border-box;margin:0}body{font-family:system-ui,'Segoe UI',Tahoma,sans-serif;background:#f6f1fb;color:#2a1b3d;line-height:1.7;text-align:center;padding:28px 18px}
+.c{max-width:420px;margin:auto;background:#fff;border-radius:22px;padding:26px;box-shadow:0 8px 28px rgba(91,42,158,.15)}
+img{width:110px;height:110px}h1{color:#5b2a9e;margin:8px 0;font-size:1.4rem}p{color:#5d5069}
+button,.b{display:block;width:100%;margin-top:14px;background:linear-gradient(90deg,#5b2a9e,#ff8a1f);color:#fff;border:0;border-radius:14px;padding:14px;font-size:1.1rem;font-weight:800;text-decoration:none;font-family:inherit}
+.b.o{background:#fff;color:#5b2a9e;border:2px solid #5b2a9e}
+ol{text-align:right;margin:16px 22px 0 0;padding-right:18px;font-size:.92rem}li{margin:5px 0}.ok{color:#1a7f37;font-weight:800;margin-top:12px;display:none}.w{font-size:.8rem;color:#8a7c99;margin-top:14px}</style></head><body>
+<div class="c"><img src="assets/icon-192.png" alt="Vexora"><h1>إدارة <bdi>Vexora</bdi></h1><p>صفحة للمشرفين فقط. ثبّت تطبيق الإدارة على موبايلك أو ادخل اللوحة مباشرة.</p>
+<button id="ib">📲 تثبيت تطبيق الإدارة</button><div class="ok" id="ok">✅ تم تثبيت تطبيق الإدارة</div>
+<a class="b o" href="admin.html">فتح لوحة الإدارة</a>
+<ol id="steps"><li>افتح الصفحة دي في <b>Chrome</b> على أندرويد.</li><li>اضغط <b>تثبيت تطبيق الإدارة</b>، أو ⋮ ثم <b>تثبيت التطبيق</b>.</li><li>افتح التطبيق وسجّل دخولك، أو أنشئ حسابًا بالإيميل اللي تمت دعوته.</li></ol>
+<div class="w">الرابط ده خاص بالمشرفين. لا تشاركه مع العملاء.</div></div>
+<script>
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+let dp;const ib=document.getElementById('ib');
+if(matchMedia('(display-mode: standalone)').matches)ib.style.display='none';
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e});
+addEventListener('appinstalled',()=>{ok.style.display='block';ib.style.display='none'});
+ib.onclick=async()=>{if(dp){dp.prompt();await dp.userChoice;dp=null}else alert('اضغط ⋮ في Chrome ثم "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية".')};
+</script></body></html>
