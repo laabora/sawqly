@@ -115,6 +115,7 @@ function renderGrid() {
     <div class="pcard" id="card-${p.id}">
       <div class="img" onclick="openProduct('${p.id}')">${p.image_url ? `<img src="${p.image_url}" alt="" loading="lazy">` : '🛍️'}<button class="favbtn${state.favs.includes(p.id) ? ' on' : ''}" aria-label="المفضلة" onclick="event.stopPropagation();toggleFav('${p.id}')">${state.favs.includes(p.id) ? '❤️' : '🤍'}</button></div>
       <div class="body">
+        ${stockBadge(p)}
         ${p.category_name ? `<span class="cat">${p.category_name}</span>` : ''}
         <h3 onclick="openProduct('${p.id}')" style="cursor:pointer">${esc(p.name)}</h3>
         ${ratingHtml(p.id)}
@@ -281,6 +282,7 @@ function pick(id, pre) {
 }
 function keyOf(id, size, color) { return size || color ? `${id}|${size || ''}|${color || ''}` : id; }
 function pickKey(id, pre) { pre = pre || ''; const p = pick(id, pre); if (p === null) return null; const sz = document.getElementById(pre + 'sz-' + id), cl = document.getElementById(pre + 'cl-' + id); return keyOf(id, sz ? sz.value : '', cl ? cl.value : ''); }
+function stockBadge(p) { if (p.stock == null) return ''; const n = Number(p.stock); return n <= 0 ? '<span class="stk out">نفدت الكمية</span>' : (n <= 5 ? `<span class="stk low">متبقي ${n} فقط</span>` : ''); }
 function soldOut(p) { return p && p.stock != null && Number(p.stock) <= 0; }
 function inCartQty(id) { return Object.entries(state.cart).reduce((n, [k, q]) => n + (k.split('|')[0] === id ? q : 0), 0); }
 function stockLimited(id) { const p = state.products.find(x => x.id === id); return p && p.stock != null && inCartQty(id) >= Number(p.stock); }
