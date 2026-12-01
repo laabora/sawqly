@@ -317,12 +317,13 @@ async function renderSettings() {
 /* ---------- products ---------- */
 let editId = null, imgFile = null;
 async function renderProducts() {
-  const [{ data: prods }, { data: cats }, { data: stk }] = await Promise.all([
+  const [{ data: prods }, { data: cats }, { data: stk }, { data: cst }] = await Promise.all([
     sb.from('products_public').select('*').order('created_at', { ascending: false }),
     sb.from('categories').select('*').order('sort').order('name_ar'),
     sb.from('products').select('id,stock'),
+    sb.from('product_costs').select('*'),
   ]);
-  window._stock = {}; (stk || []).forEach(s => window._stock[s.id] = s.stock);
+  window._stock = {}; (stk || []).forEach(s => window._stock[s.id] = s.stock); window._cost = {}; (cst || []).forEach(c => window._cost[c.product_id] = Number(c.cost));
   editId = null; imgFile = null;
   $('#panel').innerHTML = `
     <h2 class="pt">المنتجات (${(prods || []).length})</h2>
@@ -346,6 +347,7 @@ async function renderProducts() {
         <div class="f"><label>الألوان (اختياري، افصل بفاصلة)</label><input id="pcolors" placeholder="أحمر, أسود, أبيض"></div>
       </div>
       <div class="grid2">
+        <div class="f"><label>سعر الشراء (ج.م) - للأدمن بس ومش بيظهر للعملاء</label><input id="pcost" type="number" min="0" step="0.01" style="direction:ltr" placeholder="مثال: 80"></div>
         <div class="f"><label>الكمية المتاحة (اختياري، بتنقص مع كل طلب)</label><input id="pstock" type="number" min="0" step="1" style="direction:ltr" placeholder="مثال: 10"></div>
         <div class="f"><label>عرض باقة: عدد القطع (اختياري، 2 فأكثر)</label><input id="pbq" type="number" min="2" step="1" style="direction:ltr" placeholder="مثال: 2"></div>
         <div class="f"><label>سعر الباقة الكلي (ج.م)</label><input id="pbp" type="number" min="0" step="0.01" style="direction:ltr" placeholder="مثال: 150"></div>
@@ -363,7 +365,7 @@ async function renderProducts() {
       <div class="row">
         <div class="th2">${p.image_url ? `<img src="${p.image_url}">` : '🛍️'}</div>
         <div class="grow"><b>${esc(p.name)}</b> <span class="muted">${esc(p.category_name || '')}</span>
-          <div class="muted">${(p.sizes || []).length ? 'مقاسات: ' + esc(p.sizes.join('/')) + ' · ' : ''}${(p.colors || []).length ? 'ألوان: ' + esc(p.colors.join('/')) + ' · ' : ''}${(window._stock || {})[p.id] != null ? ((window._stock[p.id] <= LOW_STOCK ? '<b style="color:#c0392b">⚠️ المتاح: ' : '📦 المتاح: ') + window._stock[p.id] + (window._stock[p.id] <= LOW_STOCK ? '</b>' : '') + ' · ') : ''}${p.bundle_qty ? '🎁 ' + p.bundle_qty + ' بـ ' + egp(p.bundle_price) + ' · ' : ''}${egp(p.price)}${p.discount_price ? ` → خصم: ${egp(p.discount_price)}` : ''}${p.active ? '' : ' · (مخفي)'}</div></div>
+          <div class="muted">${(p.sizes || []).length ? 'مقاسات: ' + esc(p.sizes.join('/')) + ' · ' : ''}${(p.colors || []).length ? 'ألوان: ' + esc(p.colors.join('/')) + ' · ' : ''}${(window._stock || {})[p.id] != null ? ((window._stock[p.id] <= LOW_STOCK ? '<b style="color:#c0392b">⚠️ المتاح: ' : '📦 المتاح: ') + window._stock[p.id] + (window._stock[p.id] <= LOW_STOCK ? '</b>' : '') + ' · ') : ''}${(window._cost || {})[p.id] != null ? '💰 شراء: ' + egp(window._cost[p.id]) + ' · ' : ''}${((window._stock || {})[p.id] === 0) ? '<b style="color:#c0392b">نفدت · </b>' : ''}${p.bundle_qty ? '🎁 ' + p.bundle_qty + ' بـ ' + egp(p.bundle_price) + ' · ' : ''}${egp(p.price)}${p.discount_price ? ` → خصم: ${egp(p.discount_price)}` : ''}${p.active ? '' : ' · (مخفي)'}</div></div>
         <button class="btn ghost sm" onclick="editP('${p.id}')">تعديل</button>
         <button class="btn ${p.active ? 'ghost' : ''} sm" onclick="toggleP('${p.id}',${!p.active})">${p.active ? 'إخفاء' : 'إظهار'}</button>
         <button class="btn danger sm" onclick="delP('${p.id}')">حذف</button>
@@ -382,7 +384,7 @@ window.editP = id => {
   $('#pname').value = p.name; $('#pcat').value = p.category_id || '';
   $('#pprice').value = p.price; $('#pdesc').value = p.description || '';
   $('#pdisc').value = p.discount_price ?? '';
-  $('#pstock').value = (window._stock || {})[id] ?? ''; $('#pbq').value = p.bundle_qty ?? ''; $('#pbp').value = p.bundle_price ?? '';
+  $('#pstock').value = (window._stock || {})[id] ?? ''; $('#pcost').value = (window._cost || {})[id] ?? ''; $('#pbq').value = p.bundle_qty ?? ''; $('#pbp').value = p.bundle_price ?? '';
   $('#psizes').value = (p.sizes || []).join(', '); $('#pcolors').value = (p.colors || []).join(', ');
   $('#pds').value = p.discount_starts_at ? toLocal(p.discount_starts_at) : '';
   $('#pde').value = p.discount_ends_at ? toLocal(p.discount_ends_at) : '';
@@ -425,9 +427,14 @@ async function saveProduct() {
     discount_ends_at: toIso($('#pde').value),
   };
   if (image_url) row.image_url = image_url;
-  const { error } = editId
-    ? await sb.from('products').update(row).eq('id', editId)
-    : await sb.from('products').insert(row);
+  let pid = editId, error;
+  if (editId) ({ error } = await sb.from('products').update(row).eq('id', editId));
+  else { const r = await sb.from('products').insert(row).select('id').single(); error = r.error; pid = r.data && r.data.id; }
+  if (!error && pid) {
+    const cv = $('#pcost').value;
+    const r2 = cv === '' ? await sb.from('product_costs').delete().eq('product_id', pid) : await sb.from('product_costs').upsert({ product_id: pid, cost: Math.max(0, parseFloat(cv) || 0) });
+    if (r2.error) error = r2.error;
+  }
   toast(error ? 'حدث خطأ أثناء الحفظ' : 'تم الحفظ ✓');
   renderProducts();
 }
@@ -580,7 +587,7 @@ async function renderReports() {
   const since = new Date(Date.now() - 28 * 86400000).toISOString();
   const [{ data: orders }, { data: items }] = await Promise.all([
     sb.from('orders').select('id,total,status,created_at').gte('created_at', since).limit(5000),
-    sb.from('order_items').select('order_id,name_snapshot,qty,unit_price,line_total').limit(20000),
+    sb.from('order_items').select('order_id,name_snapshot,qty,unit_price,line_total,unit_cost').limit(20000),
   ]);
   const O = orders || [], now = Date.now(), W = 7 * 86400000;
   const inR = (o, a, b) => { const t = now - new Date(o.created_at); return t >= a && t < b; };
@@ -588,6 +595,7 @@ async function renderReports() {
   const sum = a => a.reduce((s, o) => s + Number(o.total), 0);
   const ids = new Set(cur.map(o => o.id)), prod = {};
   (items || []).filter(i => ids.has(i.order_id)).forEach(i => { const r = prod[i.name_snapshot] = prod[i.name_snapshot] || { q: 0, s: 0 }; r.q += i.qty; r.s += Number(i.line_total != null ? i.line_total : i.unit_price * i.qty); });
+  let pr = 0, pq = 0, nocost = 0; (items || []).filter(i => ids.has(i.order_id)).forEach(i => { if (i.unit_cost == null) { nocost += i.qty; return; } pr += Number(i.line_total != null ? i.line_total : i.unit_price * i.qty) - Number(i.unit_cost) * i.qty; pq += i.qty; });
   const top = Object.entries(prod).sort((a, b) => b[1].q - a[1].q).slice(0, 5);
   const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], dd = days.map(() => ({ n: 0, s: 0 }));
   O.forEach(o => { const d = dd[new Date(o.created_at).getDay()]; d.n++; d.s += Number(o.total); });
@@ -597,6 +605,7 @@ async function renderReports() {
   const box = (t, v, s) => `<div class="stat"><div class="muted">${t}</div><div class="sv">${v}</div>${s ? `<div class="muted">${s}</div>` : ''}</div>`;
   $('#panel').innerHTML = `<h2 class="pt">تقرير آخر 7 أيام</h2><div class="statgrid">
     ${box('الإيرادات (المبيعات)', egp(sum(cur)), 'الأسبوع اللي قبله: ' + egp(sum(prev)) + ' (' + diff(sum(cur), sum(prev)) + ')')}
+    ${box('الربح (مبيعات - سعر الشراء)', pq ? egp(pr) : '—', nocost ? nocost + ' قطعة من غير سعر شراء مش محسوبة' : (pq ? 'قبل الشحن والخصومات' : 'سجّل سعر الشراء للمنتجات'))}
     ${box('عدد الطلبات', cur.length, 'قبلها: ' + prev.length)}
     ${box('متوسط الطلب', cur.length ? egp(sum(cur) / cur.length) : '—', '')}
     ${box('أفضل يوم (آخر 4 أسابيع)', best[1].n ? days[best[0]] : '—', best[1].n ? egp(best[1].s) + ' · ' + best[1].n + ' طلب' : '')}</div>
@@ -604,7 +613,7 @@ async function renderReports() {
     ${top.map(([n, r]) => `<div class="row"><div class="grow"><b>${esc(n)}</b></div><div>${r.q} قطعة · ${egp(r.s)}</div></div>`).join('') || '<div class="empty">لا توجد مبيعات هذا الأسبوع</div>'}
     <h3 class="pt" style="margin-top:14px">المبيعات حسب اليوم (آخر 4 أسابيع)</h3>
     ${dd.map((d, i) => `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="width:62px;font-size:.85rem">${days[i]}</span><div style="flex:1;background:#eee;border-radius:8px;height:16px"><div style="width:${Math.round(d.s / maxS * 100)}%;background:var(--teal,#5b2a9e);height:16px;border-radius:8px"></div></div><span style="min-width:90px;font-size:.8rem">${egp(d.s)} (${d.n})</span></div>`).join('')}
-    <div class="muted" style="margin-top:10px">الأرقام دي إيرادات (إجمالي ما دفعه العملاء). الربح الصافي محتاج سعر شراء كل منتج، وده مش مسجل في المتجر حاليًا.</div>`;
+    <div class="muted" style="margin-top:10px">الإيرادات = إجمالي ما دفعه العملاء. الربح = سعر البيع - سعر الشراء المسجل وقت الطلب، للمنتجات اللي ليها سعر شراء بس (من غير الشحن).</div>`;
 }
 
 /* ---------- bulk CSV import ---------- */
