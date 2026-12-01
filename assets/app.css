@@ -168,7 +168,7 @@ body.dark .pcard .img,body.dark .pdimg,body.dark .mini .mi{background:#2d2340}
 body.dark .hero h1{color:#fff}
 .sortbar{max-width:1200px;margin:10px auto 0;padding:0 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .sortbar select,.sortbar input{border:1.5px solid var(--line);border-radius:12px;padding:6px 10px;font-size:.85rem;background:var(--card);color:var(--ink)}
-.sortbar input{width:92px}
+.sortbar input{width:70px}.sortbar select{max-width:120px}
 .sortbar .lbl{font-size:.82rem;color:var(--muted);font-weight:700}
 .themebtn{background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:38px;height:38px;font-size:1.1rem;flex:none}
 .askrow{display:flex;gap:6px;margin-top:6px}.askrow button{flex:1;background:var(--card);border:1.5px solid var(--teal);color:var(--teal);border-radius:12px;padding:8px;font-weight:700;font-size:.85rem}
