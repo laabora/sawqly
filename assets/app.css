@@ -182,3 +182,7 @@ body.en .ticker .tk{animation-name:tk2}@keyframes tk2{from{transform:translateX(
 .cd{display:inline-block;background:#fff0e0;color:#b45309;border-radius:10px;padding:2px 10px;font-size:.8rem;font-weight:800;margin:4px 0}
 body.dark .cd{background:#4a2c10;color:#ffc27a}
 body.en{font-family:'Cairo',system-ui,sans-serif}
+
+.rvph{display:inline-block;border:1.5px dashed var(--teal);color:var(--teal);border-radius:12px;padding:7px 12px;font-weight:700;font-size:.85rem;cursor:pointer}
+.rvimg{max-width:140px;max-height:140px;border-radius:10px;margin-top:6px;cursor:pointer}
+body.dark .rvph{color:#d9c6ff;border-color:#7a55c0}
