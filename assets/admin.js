@@ -5,7 +5,7 @@ const esc = s => (s == null ? '' : String(s)).replace(/[&<>"']/g, c => ({'&':'&a
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 2400); }
 
 let me = null, tab = 'orders', lastNewCount = null;
-const TABS = [['orders','الطلبات'],['stats','الإحصائيات'],['products','المنتجات'],['cats','الأقسام'],['payments','أرقام التحويل'],['wa','أرقام الواتساب'],['coupons','الكوبونات'],['banners','العروض'],['reviews','التقييمات'],['pages','الصفحات'],['settings','الشحن'],['admins','المشرفون']];
+const TABS = [['orders','الطلبات'],['stats','الإحصائيات'],['reports','التقارير'],['inbox','الرسائل'],['campaign','حملات واتساب'],['products','المنتجات'],['cats','الأقسام'],['payments','أرقام التحويل'],['wa','أرقام الواتساب'],['coupons','الكوبونات'],['banners','العروض'],['reviews','التقييمات'],['pages','الصفحات'],['settings','الشحن'],['admins','المشرفون']];
 
 async function showInviteHint() {}
 async function notAdminMsg() {
@@ -99,6 +99,9 @@ async function renderPanel(quiet) {
   if (tab === 'orders') return renderOrders(quiet);
   if (tab === 'products') return renderProducts();
   if (tab === 'stats') return renderStats();
+  if (tab === 'reports') return renderReports();
+  if (tab === 'inbox') return renderInbox();
+  if (tab === 'campaign') return renderCampaign();
   if (tab === 'coupons') return renderCoupons();
   if (tab === 'banners') return renderBanners();
   if (tab === 'reviews') return renderReviews();
@@ -513,3 +516,82 @@ boot().catch(() => {
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; b.style.display = ''; });
   b.onclick = async () => { if (dp) { dp.prompt(); await dp.userChoice; dp = null; b.style.display = 'none'; } };
 })();
+
+/* ---------- inbox ---------- */
+async function renderInbox() {
+  const { data: rows } = await sb.from('inquiries').select('*').order('created_at', { ascending: false }).limit(300);
+  window._inq = rows || [];
+  const open = (rows || []).filter(r => !r.handled).length;
+  $('#panel').innerHTML = `<h2 class="pt">رسائل العملاء (${open} جديدة)</h2>` + ((rows || []).map(r => {
+    const ph = waPhone(r.phone);
+    const txt = r.kind === 'ask' ? `أهلاً ${r.name}، بخصوص سؤالك عن «${r.product_name || 'المنتج'}» في Vexora: ` : `أهلاً ${r.name}، المنتج «${r.product_name || ''}» اللي سألت عنه اتوفر في Vexora 💜`;
+    return `<div class="row" style="${r.handled ? 'opacity:.55' : ''}"><div class="grow">
+      <b>${esc(r.name)}</b> <span class="muted" dir="ltr">${esc(r.phone)}</span> · <span class="muted">${new Date(r.created_at).toLocaleString('ar-EG')}</span><br>
+      <span class="bdgk">${r.kind === 'ask' ? '💬 سؤال' : '🔔 نبّهني لما يتوفر'}</span> <span class="muted">${esc(r.product_name || '')}</span>
+      ${r.message ? `<div style="margin-top:4px">${esc(r.message)}</div>` : ''}</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+      ${ph ? `<a class="btn sm" style="background:#25d366;text-align:center" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(txt)}">💬 رد واتساب</a>` : ''}
+      <button class="btn ghost sm" onclick="inqDone('${r.id}',${!r.handled})">${r.handled ? 'إعادة فتح' : '✓ تم'}</button>
+      <button class="btn danger sm" onclick="inqDel('${r.id}')">حذف</button></div></div>`;
+  }).join('') || '<div class="empty">لا توجد رسائل بعد</div>');
+}
+window.inqDone = async (id, handled) => { await sb.from('inquiries').update({ handled }).eq('id', id); renderInbox(); };
+window.inqDel = async id => { if (confirm('حذف الرسالة؟')) { await sb.from('inquiries').delete().eq('id', id); renderInbox(); } };
+
+/* ---------- WhatsApp campaign (manual, one customer at a time) ---------- */
+async function renderCampaign() {
+  const { data: orders } = await sb.from('orders').select('buyer_name,buyer_phone,created_at,total').order('created_at', { ascending: false }).limit(5000);
+  const m = {};
+  (orders || []).forEach(o => { const ph = waPhone(o.buyer_phone); if (!ph) return; const c = m[ph] = m[ph] || { ph, name: o.buyer_name, n: 0, sum: 0 }; c.n++; c.sum += Number(o.total); });
+  window._camp = Object.values(m);
+  const msg = localStorage.getItem('vx_camp_msg') || 'أهلاً {الاسم} 💜 عندنا عرض جديد في Vexora! ادخل شوف: ' + location.origin + location.pathname.replace(/[^/]*$/, '');
+  const done = JSON.parse(localStorage.getItem('vx_camp_done') || '[]');
+  $('#panel').innerHTML = `<h2 class="pt">حملات واتساب (${window._camp.length} عميل)</h2>
+    <div class="muted" style="margin-bottom:8px">اكتب الرسالة، وبعدين اضغط "إرسال" قدام كل عميل: بيفتح واتساب والرسالة جاهزة وانت اللي بتضغط إرسال. مفيش إرسال تلقائي للكل (واتساب بيحظر ده، والخدمات المدفوعة مش مستخدمة). استخدمها لعملاء طلبوا منك قبل كده بس، ولا تبعت لحد قال لا.</div>
+    <div class="f"><label>نص الرسالة ({الاسم} بيتبدل باسم العميل)</label><textarea id="campMsg" rows="4">${esc(msg)}</textarea></div>
+    ${window._camp.map(c => `<div class="row" id="cr-${c.ph}" style="${done.includes(c.ph) ? 'opacity:.5' : ''}"><div class="grow"><b>${esc(c.name)}</b> <span class="muted" dir="ltr">${c.ph}</span><br><span class="muted">${c.n} طلب · ${egp(c.sum)}</span></div>
+      <button class="btn sm" style="background:#25d366" onclick="campSend('${c.ph}')">💬 إرسال</button></div>`).join('') || '<div class="empty">لا يوجد عملاء بأرقام بعد</div>'}
+    ${done.length ? '<button class="btn ghost sm" onclick="campReset()">إعادة ضبط علامات "تم"</button>' : ''}`;
+  $('#campMsg').oninput = e => localStorage.setItem('vx_camp_msg', e.target.value);
+}
+window.campSend = ph => {
+  const c = window._camp.find(x => x.ph === ph); if (!c) return;
+  const t = $('#campMsg').value.replace(/\{الاسم\}/g, c.name);
+  const done = JSON.parse(localStorage.getItem('vx_camp_done') || '[]'); if (!done.includes(ph)) done.push(ph);
+  localStorage.setItem('vx_camp_done', JSON.stringify(done));
+  const r = document.getElementById('cr-' + ph); if (r) r.style.opacity = .5;
+  window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
+};
+window.campReset = () => { localStorage.removeItem('vx_camp_done'); renderCampaign(); };
+
+/* ---------- reports ---------- */
+async function renderReports() {
+  const since = new Date(Date.now() - 28 * 86400000).toISOString();
+  const [{ data: orders }, { data: items }] = await Promise.all([
+    sb.from('orders').select('id,total,status,created_at').gte('created_at', since).limit(5000),
+    sb.from('order_items').select('order_id,name_snapshot,qty,unit_price,line_total').limit(20000),
+  ]);
+  const O = orders || [], now = Date.now(), W = 7 * 86400000;
+  const inR = (o, a, b) => { const t = now - new Date(o.created_at); return t >= a && t < b; };
+  const cur = O.filter(o => inR(o, 0, W)), prev = O.filter(o => inR(o, W, 2 * W));
+  const sum = a => a.reduce((s, o) => s + Number(o.total), 0);
+  const ids = new Set(cur.map(o => o.id)), prod = {};
+  (items || []).filter(i => ids.has(i.order_id)).forEach(i => { const r = prod[i.name_snapshot] = prod[i.name_snapshot] || { q: 0, s: 0 }; r.q += i.qty; r.s += Number(i.line_total != null ? i.line_total : i.unit_price * i.qty); });
+  const top = Object.entries(prod).sort((a, b) => b[1].q - a[1].q).slice(0, 5);
+  const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], dd = days.map(() => ({ n: 0, s: 0 }));
+  O.forEach(o => { const d = dd[new Date(o.created_at).getDay()]; d.n++; d.s += Number(o.total); });
+  const maxS = Math.max(1, ...dd.map(d => d.s));
+  const best = dd.map((d, i) => [i, d]).sort((a, b) => b[1].s - a[1].s)[0];
+  const diff = (c, p) => p ? ((c - p) / p * 100).toFixed(0) + '%' : '—';
+  const box = (t, v, s) => `<div class="stat"><div class="muted">${t}</div><div class="sv">${v}</div>${s ? `<div class="muted">${s}</div>` : ''}</div>`;
+  $('#panel').innerHTML = `<h2 class="pt">تقرير آخر 7 أيام</h2><div class="statgrid">
+    ${box('الإيرادات (المبيعات)', egp(sum(cur)), 'الأسبوع اللي قبله: ' + egp(sum(prev)) + ' (' + diff(sum(cur), sum(prev)) + ')')}
+    ${box('عدد الطلبات', cur.length, 'قبلها: ' + prev.length)}
+    ${box('متوسط الطلب', cur.length ? egp(sum(cur) / cur.length) : '—', '')}
+    ${box('أفضل يوم (آخر 4 أسابيع)', best[1].n ? days[best[0]] : '—', best[1].n ? egp(best[1].s) + ' · ' + best[1].n + ' طلب' : '')}</div>
+    <h3 class="pt" style="margin-top:14px">الأكثر مبيعًا هذا الأسبوع</h3>
+    ${top.map(([n, r]) => `<div class="row"><div class="grow"><b>${esc(n)}</b></div><div>${r.q} قطعة · ${egp(r.s)}</div></div>`).join('') || '<div class="empty">لا توجد مبيعات هذا الأسبوع</div>'}
+    <h3 class="pt" style="margin-top:14px">المبيعات حسب اليوم (آخر 4 أسابيع)</h3>
+    ${dd.map((d, i) => `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="width:62px;font-size:.85rem">${days[i]}</span><div style="flex:1;background:#eee;border-radius:8px;height:16px"><div style="width:${Math.round(d.s / maxS * 100)}%;background:var(--teal,#5b2a9e);height:16px;border-radius:8px"></div></div><span style="min-width:90px;font-size:.8rem">${egp(d.s)} (${d.n})</span></div>`).join('')}
+    <div class="muted" style="margin-top:10px">الأرقام دي إيرادات (إجمالي ما دفعه العملاء). الربح الصافي محتاج سعر شراء كل منتج، وده مش مسجل في المتجر حاليًا.</div>`;
+}
