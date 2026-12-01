@@ -399,3 +399,24 @@ document.querySelectorAll('.trackBtn').forEach(b => b.onclick = openTrack);
 document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => openPage(b.dataset.page));
 
 load();
+
+/* install app prompt */
+(function () {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const bar = document.getElementById('installBar');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone || localStorage.getItem('vex_installed')) return;
+  let dp = null;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (localStorage.getItem('vex_ibar_x') !== String(new Date().toDateString())) bar.style.display = '';
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; });
+  addEventListener('appinstalled', () => { localStorage.setItem('vex_installed', '1'); bar.style.display = 'none'; toast('تم تثبيت التطبيق ✓'); });
+  document.getElementById('installX').onclick = () => { bar.style.display = 'none'; localStorage.setItem('vex_ibar_x', String(new Date().toDateString())); };
+  document.getElementById('installBtn').onclick = async () => {
+    if (dp) { dp.prompt(); await dp.userChoice; dp = null; return; }
+    $('#modal').classList.add('open');
+    $('#modalBody').innerHTML = `<h2>📲 تثبيت التطبيق</h2><ol style="padding-right:20px;line-height:2">` + (ios
+      ? `<li>افتح المتجر في <b>Safari</b>.</li><li>اضغط زر المشاركة ⬆️.</li><li>اختر <b>إضافة إلى الشاشة الرئيسية</b>.</li>`
+      : `<li>افتح المتجر في متصفح <b>Chrome</b>.</li><li>اضغط ⋮ (القائمة) فوق.</li><li>اختر <b>تثبيت التطبيق</b> أو <b>إضافة إلى الشاشة الرئيسية</b>.</li>`) + `</ol><button class="submit" onclick="closeModal()">تمام</button>`;
+  };
+})();
