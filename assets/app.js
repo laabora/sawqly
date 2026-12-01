@@ -123,11 +123,11 @@ function renderGrid() {
         ${bundleHtml(p)}
         ${(p.sizes || []).length ? `<select class="opt" id="sz-${p.id}"><option value="">اختر المقاس</option>${p.sizes.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
         ${(p.colors || []).length ? `<select class="opt" id="cl-${p.id}"><option value="">اختر اللون</option>${p.colors.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
-        <div class="actions">
+        ${soldOut(p) ? '<div class="soldout">نفدت الكمية</div>' : `<div class="actions">
           <button class="btn-add" onclick="addCart('${p.id}')">أضف للسلة</button>
           <button class="btn-buy" onclick="buyNow('${p.id}')">اشترِ الآن</button>
         </div>
-        ${state.wa.length ? `<button class="btn-wa" onclick="waOrder('${p.id}')">📱 اطلب عبر واتساب</button>` : ''}
+        ${state.wa.length ? `<button class="btn-wa" onclick="waOrder('${p.id}')">📱 اطلب عبر واتساب</button>` : ''}`}
       </div>
     </div>`).join('');
 }
@@ -235,8 +235,8 @@ function openProduct(id) {
     ${p.description ? `<div class="pgbody" style="margin:8px 0">${esc(p.description)}</div>` : ''}
     ${(p.sizes || []).length ? `<select class="opt" id="msz-${p.id}"><option value="">اختر المقاس</option>${p.sizes.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
     ${(p.colors || []).length ? `<select class="opt" id="mcl-${p.id}"><option value="">اختر اللون</option>${p.colors.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
-    <div class="actions"><button class="btn-add" onclick="addCart('${p.id}','m')">أضف للسلة</button><button class="btn-buy" onclick="buyNow('${p.id}','m')">اشترِ الآن</button></div>
-    ${state.wa.length ? `<button class="btn-wa" onclick="waOrder('${p.id}','m')">📱 اطلب عبر واتساب</button>` : ''}
+    ${soldOut(p) ? '<div class="soldout">نفدت الكمية</div>' : `<div class="actions"><button class="btn-add" onclick="addCart('${p.id}','m')">أضف للسلة</button><button class="btn-buy" onclick="buyNow('${p.id}','m')">اشترِ الآن</button></div>
+    ${state.wa.length ? `<button class="btn-wa" onclick="waOrder('${p.id}','m')">📱 اطلب عبر واتساب</button>` : ''}`}
     <button class="btn-wa" style="margin-top:6px" onclick="shareProduct('${p.id}')">🔗 مشاركة المنتج</button>
     <div class="askrow"><button onclick="openInquiry('${p.id}','ask')">💬 اسأل عن المنتج</button><button onclick="openInquiry('${p.id}','notify')">🔔 نبّهني لما يتوفر</button></div></div>`;
 }
@@ -281,9 +281,12 @@ function pick(id, pre) {
 }
 function keyOf(id, size, color) { return size || color ? `${id}|${size || ''}|${color || ''}` : id; }
 function pickKey(id, pre) { pre = pre || ''; const p = pick(id, pre); if (p === null) return null; const sz = document.getElementById(pre + 'sz-' + id), cl = document.getElementById(pre + 'cl-' + id); return keyOf(id, sz ? sz.value : '', cl ? cl.value : ''); }
-function addCart(id, pre) { const k = pickKey(id, pre); if (!k) return; closeModal(); state.cart[k] = (state.cart[k] || 0) + 1; saveCart(); toast('تمت الإضافة للسلة ✓'); openDrawer(); }
+function soldOut(p) { return p && p.stock != null && Number(p.stock) <= 0; }
+function inCartQty(id) { return Object.entries(state.cart).reduce((n, [k, q]) => n + (k.split('|')[0] === id ? q : 0), 0); }
+function stockLimited(id) { const p = state.products.find(x => x.id === id); return p && p.stock != null && inCartQty(id) >= Number(p.stock); }
+function addCart(id, pre) { const k = pickKey(id, pre); if (!k) return; if (stockLimited(id)) { toast('الكمية المتاحة من المنتج دي خلصت'); return; } closeModal(); state.cart[k] = (state.cart[k] || 0) + 1; saveCart(); toast('تمت الإضافة للسلة ✓'); openDrawer(); }
 function buyNow(id, pre) { const k = pickKey(id, pre); if (!k) return; state.cart = { [k]: 1 }; saveCart(); openCheckout(); }
-function setQtyK(enc, q) { const k = decodeURIComponent(enc); if (q <= 0) delete state.cart[k]; else state.cart[k] = q; saveCart(); }
+function setQtyK(enc, q) { const k = decodeURIComponent(enc); if (q > (state.cart[k] || 0) && stockLimited(k.split('|')[0])) { toast('الكمية المتاحة من المنتج دي خلصت'); return; } if (q <= 0) delete state.cart[k]; else state.cart[k] = q; saveCart(); }
 function cartItems() {
   return Object.entries(state.cart).map(([key, qty]) => {
     const [id, size, color] = key.split('|');
@@ -424,6 +427,9 @@ async function submitOrder() {
   const gov = $('#bgov').value.trim(), area = $('#barea').value.trim(), street = $('#bstreet').value.trim(),
         building = $('#bbuilding').value.trim(), landmark = $('#blandmark').value.trim();
   const mo = Number(state.settings.min_order || 0); if (mo > 0 && cartTotal() - state.quote.discount < mo) { toast('الحد الأدنى للطلب ' + egp(mo)); return; }
+  try { const { data: fr } = await sb.from('products_public').select('id,name,stock'); const bad = [];
+    (fr || []).forEach(p => { if (p.stock != null && state.cart && inCartQty(p.id) > Number(p.stock)) bad.push(p.name + (Number(p.stock) > 0 ? ' (المتاح ' + p.stock + ')' : ' (نفد)')); });
+    if (bad.length) { toast('الكمية غير متاحة: ' + bad.join('، ')); return; } } catch (e) {}
   if (!name) { toast('اكتب اسمك أولًا'); return; }
   if (!gov || !area || !street || !building || !landmark) { toast('اكتب عنوان التسليم كاملًا بالتفصيل'); return; }
   const pm = document.querySelector('input[name=pm]:checked').value;
