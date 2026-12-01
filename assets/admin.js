@@ -115,26 +115,79 @@ async function renderOrders(quiet) {
   const { data: orders } = await sb.from('orders').select('*').order('created_at', { ascending: false }).limit(100);
   const { data: items } = await sb.from('order_items').select('*').limit(500);
   const byOrder = {}; (items || []).forEach(i => { (byOrder[i.order_id] = byOrder[i.order_id] || []).push(i); });
+  window._ord = orders || []; window._ordItems = byOrder;
+  const late = (orders || []).filter(isLate);
   const newCount = (orders || []).filter(o => o.status === 'new').length;
   const bdg = $('#ordBdg');
   if (bdg) { bdg.style.display = newCount ? '' : 'none'; bdg.textContent = newCount; }
   if (lastNewCount !== null && newCount > lastNewCount) notifyNew(newCount);
   if (false) { const n = (orders || []).find(o => o.status === 'new'); toast('طلب جديد وصل! 🔔' + (n ? (n.payment_method === 'cod' ? ' — الدفع عند الاستلام' : ' — دفع أونلاين') : '')); }
   lastNewCount = newCount;
-  $('#panel').innerHTML = `<h2 class="pt">الطلبات (${(orders || []).length})</h2>` + ((orders || []).length ? orders.map(o => `
+  $('#panel').innerHTML = `<h2 class="pt">الطلبات (${(orders || []).length}) <button class="btn ghost sm" onclick="exportCsv()">⬇️ تصدير Excel/CSV</button></h2>` + (late.length ? `<div class="latebar">⚠️ فيه ${late.length} طلب جديد متأخر أكتر من ${LATE_H} ساعات ولسه ما اتراجعش</div>` : '') + ((orders || []).length ? orders.map(o => `
     <div class="row" style="align-items:flex-start">
       <div class="grow">
-        <div><b class="${o.status === 'new' ? 'new' : (o.status === 'delivered' ? 'done-txt' : '')}">${esc(o.buyer_name)}</b>
+        <div><b class="${o.status === 'new' ? 'new' : (o.status === 'delivered' ? 'done-txt' : '')}">${esc(o.buyer_name)}</b>${isLate(o) ? ` <span class="latebdg">⚠️ متأخر ${Math.floor((Date.now() - new Date(o.created_at)) / 3600000)} ساعة</span>` : ''}
           ${o.buyer_phone ? `<span class="muted" style="direction:ltr"> ${esc(o.buyer_phone)}</span>` : ''}
           <span class="muted"> · ${new Date(o.created_at).toLocaleString('ar-EG')}</span></div>
-        <div class="muted">${(byOrder[o.id] || []).map(i => `${esc(i.name_snapshot)}${i.size ? ' · مقاس ' + esc(i.size) : ''}${i.color ? ' · لون ' + esc(i.color) : ''} × ${i.qty} (${egp(i.unit_price)})`).join('، ')}</div>
+        <div class="muted">${(byOrder[o.id] || []).map(i => `${esc(i.name_snapshot)}${i.size ? ' · مقاس ' + esc(i.size) : ''}${i.color ? ' · لون ' + esc(i.color) : ''} × ${i.qty} (${egp(i.line_total != null ? i.line_total : i.unit_price * i.qty)})`).join('، ')}</div>
         ${Number(o.discount_amount) > 0 || Number(o.shipping_fee) > 0 ? `<div class="muted">المنتجات ${egp(o.subtotal)}${Number(o.discount_amount) > 0 ? ` · كوبون ${esc(o.coupon_code || '')}: −${egp(o.discount_amount)}` : ''}${Number(o.shipping_fee) > 0 ? ` · شحن ${egp(o.shipping_fee)}` : ''}</div>` : ''}
         <div>الإجمالي: <b>${egp(o.total)}</b> · <span class="badge" style="background:${o.payment_method === 'cod' ? '#ff8a1f' : '#5b2a9e'}">${o.payment_method === 'cod' ? '💵 دفع عند الاستلام' : '📲 دفع أونلاين'}</span> ${o.proof_url ? `· <a class="prooflink" href="${o.proof_url}" target="_blank">📷 صورة التحويل</a>` : ''}</div>
         ${o.address_gov ? `<div class="muted">📍 ${esc(o.address_gov)} — ${esc(o.address_area || '')} — ${esc(o.address_street || '')} — ${esc(o.address_building || '')} — علامة: ${esc(o.address_landmark || '')}</div>` : ''}
       </div>
-      <select class="stsel" onchange="setStatus('${o.id}', this.value)">${STATUSES.map(([v, n]) => `<option value="${v}"${(o.status === v || (o.status === 'done' && v === 'prepared')) ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:stretch"><select class="stsel" onchange="setStatus('${o.id}', this.value)">${STATUSES.map(([v, n]) => `<option value="${v}"${(o.status === v || (o.status === 'done' && v === 'prepared')) ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      ${waPhone(o.buyer_phone) ? `<a class="btn sm" style="background:#25d366;text-align:center" target="_blank" rel="noopener" href="${waLink(o)}">💬 تأكيد واتساب</a>` : ''}
+      <button class="btn ghost sm" onclick="printInvoice('${o.id}')">🖨️ فاتورة</button></div>
     </div>`).join('') : '<div class="empty">لا توجد طلبات بعد</div>');
 }
+const LATE_H = 3;
+const isLate = o => o.status === 'new' && (Date.now() - new Date(o.created_at)) > LATE_H * 3600000;
+function waPhone(ph) {
+  let d = String(ph || '').replace(/\D/g, ''); if (!d) return '';
+  if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '20' + d.slice(1);
+  return d.length >= 10 ? d : '';
+}
+function waLink(o) {
+  const msg = `أهلاً ${o.buyer_name}، شكرًا لطلبك من Vexora 💜\nرقم طلبك: ${o.id.slice(0, 8)}\nالإجمالي: ${egp(o.total)} (${o.payment_method === 'cod' ? 'الدفع عند الاستلام' : 'دفع أونلاين'})\nتم تأكيد الطلب وهنتواصل معاك قريب للتوصيل. تقدر تتابع حالته من زر «تتبع طلبك» في المتجر.`;
+  return 'https://wa.me/' + waPhone(o.buyer_phone) + '?text=' + encodeURIComponent(msg);
+}
+const itemTotal = i => i.line_total != null ? Number(i.line_total) : i.unit_price * i.qty;
+window.exportCsv = () => {
+  const stn = { new: 'جديد', prepared: 'قيد التجهيز', done: 'قيد التجهيز', shipping: 'في الطريق', delivered: 'تم التسليم' };
+  const cell = v => { let s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const rows = [['رقم الطلب', 'التاريخ', 'الاسم', 'الموبايل', 'العنوان', 'المنتجات', 'المجموع الفرعي', 'الخصم', 'الشحن', 'الإجمالي', 'الدفع', 'الحالة']];
+  (window._ord || []).forEach(o => rows.push([o.id.slice(0, 8), new Date(o.created_at).toLocaleString('en-GB'), o.buyer_name, o.buyer_phone || '',
+    [o.address_gov, o.address_area, o.address_street, o.address_building, o.address_landmark].filter(Boolean).join(' - '),
+    ((window._ordItems || {})[o.id] || []).map(i => `${i.name_snapshot}${i.size ? ' ' + i.size : ''}${i.color ? ' ' + i.color : ''} x${i.qty}`).join(' | '),
+    o.subtotal, o.discount_amount, o.shipping_fee, o.total, o.payment_method === 'cod' ? 'عند الاستلام' : 'أونلاين', stn[o.status] || o.status]));
+  const blob = new Blob(['\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'vexora-orders-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('تم تجهيز الملف ✓');
+};
+window.printInvoice = id => {
+  const o = (window._ord || []).find(x => x.id === id); if (!o) return;
+  const items = (window._ordItems || {})[id] || [];
+  const w = window.open('', '_blank'); if (!w) { toast('اسمح بالنوافذ المنبثقة لطباعة الفاتورة'); return; }
+  const addr = [o.address_gov, o.address_area, o.address_street, o.address_building].filter(Boolean).map(esc).join(' - ');
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>فاتورة ${o.id.slice(0, 8)}</title><style>
+body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#222;max-width:720px;margin:auto}h1{margin:0;color:#5b2a9e}
+table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border:1px solid #ccc;padding:6px 8px;text-align:right}th{background:#f3eefb}
+.tot td{font-weight:bold}.box{border:1px solid #ccc;border-radius:8px;padding:10px;margin:10px 0}.sm{color:#555;font-size:.9rem}
+@media print{button{display:none}}</style></head><body>
+<h1>Vexora</h1><div class="sm">فاتورة / بوليصة شحن</div>
+<div class="box"><b>رقم الطلب:</b> ${o.id.slice(0, 8)} · <b>التاريخ:</b> ${new Date(o.created_at).toLocaleString('ar-EG')}<br>
+<b>العميل:</b> ${esc(o.buyer_name)}${o.buyer_phone ? ' · <b>الموبايل:</b> <span dir="ltr">' + esc(o.buyer_phone) + '</span>' : ''}<br>
+<b>العنوان:</b> ${addr}${o.address_landmark ? '<br><b>أقرب علامة:</b> ' + esc(o.address_landmark) : ''}</div>
+<table><tr><th>المنتج</th><th>الكمية</th><th>الإجمالي</th></tr>
+${items.map(i => `<tr><td>${esc(i.name_snapshot)}${i.size ? ' · مقاس ' + esc(i.size) : ''}${i.color ? ' · لون ' + esc(i.color) : ''}</td><td>${i.qty}</td><td>${egp(itemTotal(i))}</td></tr>`).join('')}
+<tr><td colspan="2">المنتجات</td><td>${egp(o.subtotal != null ? o.subtotal : o.total)}</td></tr>
+${Number(o.discount_amount) > 0 ? `<tr><td colspan="2">خصم ${esc(o.coupon_code || '')}</td><td>− ${egp(o.discount_amount)}</td></tr>` : ''}
+${Number(o.shipping_fee) > 0 ? `<tr><td colspan="2">الشحن</td><td>${egp(o.shipping_fee)}</td></tr>` : ''}
+<tr class="tot"><td colspan="2">الإجمالي المطلوب</td><td>${egp(o.total)}</td></tr></table>
+<div class="box"><b>الدفع:</b> ${o.payment_method === 'cod' ? 'عند الاستلام (يُحصَّل ' + egp(o.total) + ' من العميل)' : 'تم التحويل أونلاين'}</div>
+<button onclick="print()">🖨️ طباعة</button></body></html>`);
+  w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch (e) {} }, 400);
+};
 const STATUSES = [['new', 'جديد'], ['prepared', 'قيد التجهيز'], ['shipping', 'في الطريق'], ['delivered', 'تم التسليم']];
 window.setStatus = async (id, status) => { const { error } = await sb.from('orders').update({ status }).eq('id', id); toast(error ? 'تعذر تغيير الحالة' : 'تم تحديث الحالة ✓'); renderPanel(true); };
 
@@ -281,6 +334,10 @@ async function renderProducts() {
         <div class="f"><label>الألوان (اختياري، افصل بفاصلة)</label><input id="pcolors" placeholder="أحمر, أسود, أبيض"></div>
       </div>
       <div class="grid2">
+        <div class="f"><label>عرض باقة: عدد القطع (اختياري، 2 فأكثر)</label><input id="pbq" type="number" min="2" step="1" style="direction:ltr" placeholder="مثال: 2"></div>
+        <div class="f"><label>سعر الباقة الكلي (ج.م)</label><input id="pbp" type="number" min="0" step="0.01" style="direction:ltr" placeholder="مثال: 150"></div>
+      </div>
+      <div class="grid2">
         <div class="f"><label>سعر الخصم (اختياري)</label><input id="pdisc" type="number" min="0" step="0.01" style="direction:ltr"></div>
         <div></div>
         <div class="f"><label>الخصم يبدأ (اختياري)</label><input id="pds" type="datetime-local"></div>
@@ -293,7 +350,7 @@ async function renderProducts() {
       <div class="row">
         <div class="th2">${p.image_url ? `<img src="${p.image_url}">` : '🛍️'}</div>
         <div class="grow"><b>${esc(p.name)}</b> <span class="muted">${esc(p.category_name || '')}</span>
-          <div class="muted">${(p.sizes || []).length ? 'مقاسات: ' + esc(p.sizes.join('/')) + ' · ' : ''}${(p.colors || []).length ? 'ألوان: ' + esc(p.colors.join('/')) + ' · ' : ''}${egp(p.price)}${p.discount_price ? ` → خصم: ${egp(p.discount_price)}` : ''}${p.active ? '' : ' · (مخفي)'}</div></div>
+          <div class="muted">${(p.sizes || []).length ? 'مقاسات: ' + esc(p.sizes.join('/')) + ' · ' : ''}${(p.colors || []).length ? 'ألوان: ' + esc(p.colors.join('/')) + ' · ' : ''}${p.bundle_qty ? '🎁 ' + p.bundle_qty + ' بـ ' + egp(p.bundle_price) + ' · ' : ''}${egp(p.price)}${p.discount_price ? ` → خصم: ${egp(p.discount_price)}` : ''}${p.active ? '' : ' · (مخفي)'}</div></div>
         <button class="btn ghost sm" onclick="editP('${p.id}')">تعديل</button>
         <button class="btn ${p.active ? 'ghost' : ''} sm" onclick="toggleP('${p.id}',${!p.active})">${p.active ? 'إخفاء' : 'إظهار'}</button>
         <button class="btn danger sm" onclick="delP('${p.id}')">حذف</button>
@@ -312,6 +369,7 @@ window.editP = id => {
   $('#pname').value = p.name; $('#pcat').value = p.category_id || '';
   $('#pprice').value = p.price; $('#pdesc').value = p.description || '';
   $('#pdisc').value = p.discount_price ?? '';
+  $('#pbq').value = p.bundle_qty ?? ''; $('#pbp').value = p.bundle_price ?? '';
   $('#psizes').value = (p.sizes || []).join(', '); $('#pcolors').value = (p.colors || []).join(', ');
   $('#pds').value = p.discount_starts_at ? toLocal(p.discount_starts_at) : '';
   $('#pde').value = p.discount_ends_at ? toLocal(p.discount_ends_at) : '';
@@ -328,6 +386,12 @@ window.delP = async id => { if (confirm('حذف المنتج نهائيًا؟'))
 async function saveProduct() {
   const name = $('#pname').value.trim(), price = parseFloat($('#pprice').value);
   if (!name || isNaN(price)) { toast('اكتب الاسم والسعر'); return; }
+  const bq = parseInt($('#pbq').value) || 0, bp = parseFloat($('#pbp').value);
+  if ($('#pbq').value || $('#pbp').value) {
+    if (bq < 2 || isNaN(bp) || bp <= 0) { toast('عرض الباقة: اكتب عدد القطع (2 فأكثر) وسعر الباقة'); return; }
+    const unit = (!isNaN(parseFloat($('#pdisc').value)) && $('#pdisc').value) ? parseFloat($('#pdisc').value) : price;
+    if (bp >= bq * unit) { toast('سعر الباقة لازم يكون أقل من سعر القطع منفصلة'); return; }
+  }
   let image_url;
   const file = $('#pimg').files[0];
   if (file) {
@@ -341,6 +405,7 @@ async function saveProduct() {
     description: $('#pdesc').value.trim(),
     category_id: $('#pcat').value || null,
     sizes: splitList($('#psizes').value), colors: splitList($('#pcolors').value),
+    bundle_qty: bq || null, bundle_price: bq ? bp : null,
     discount_price: $('#pdisc').value ? parseFloat($('#pdisc').value) : null,
     discount_starts_at: toIso($('#pds').value),
     discount_ends_at: toIso($('#pde').value),
