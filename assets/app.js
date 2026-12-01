@@ -269,7 +269,7 @@ function esc(s) { return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 
 /* cart */
 function loadCart() { try { state.cart = JSON.parse(localStorage.getItem('sawqly_cart') || '{}'); } catch { state.cart = {}; } }
-function saveCart() { localStorage.setItem('sawqly_cart', JSON.stringify(state.cart)); renderCart(); }
+function saveCart() { localStorage.setItem('sawqly_cart', JSON.stringify(state.cart)); try { localStorage.setItem('vx_cart_ts', Date.now()); } catch (e) {} renderCart(); }
 function pick(id, pre) {
   pre = pre || '';
   const p = state.products.find(x => x.id === id); if (!p) return null;
@@ -400,6 +400,7 @@ async function refreshSummary(showMsg) {
   $('#sumBox').innerHTML = `<div><span>المنتجات</span><b>${egp(sub)}</b></div>` +
     (state.quote.discount > 0 ? `<div><span>خصم الكوبون</span><b style="color:#1a7f37">− ${egp(state.quote.discount)}</b></div>` : '') +
     `<div><span>الشحن</span><b>${shipTxt}</b></div>` +
+    (Number(state.settings.min_order || 0) > 0 ? `<div class="muted2">الحد الأدنى للطلب ${egp(state.settings.min_order)}</div>` : '') +
     (fm != null && state.quote.shipping > 0 ? `<div class="muted2">شحن مجاني للطلبات من ${egp(fm)}</div>` : '') +
     `<div class="tot"><span>الإجمالي</span><b>${egp(grand())}</b></div>`;
   document.querySelectorAll('.grandv').forEach(el => el.textContent = egp(grand()));
@@ -422,6 +423,7 @@ async function submitOrder() {
   const name = $('#bname').value.trim(), phone = $('#bphone').value.trim();
   const gov = $('#bgov').value.trim(), area = $('#barea').value.trim(), street = $('#bstreet').value.trim(),
         building = $('#bbuilding').value.trim(), landmark = $('#blandmark').value.trim();
+  const mo = Number(state.settings.min_order || 0); if (mo > 0 && cartTotal() - state.quote.discount < mo) { toast('الحد الأدنى للطلب ' + egp(mo)); return; }
   if (!name) { toast('اكتب اسمك أولًا'); return; }
   if (!gov || !area || !street || !building || !landmark) { toast('اكتب عنوان التسليم كاملًا بالتفصيل'); return; }
   const pm = document.querySelector('input[name=pm]:checked').value;
@@ -562,3 +564,21 @@ function shrinkImg(file) {
 }
 /* tracking deep link: ?track=<order number> */
 (function () { const t = new URLSearchParams(location.search).get('track'); if (t) setTimeout(() => { openTrack(); $('#tcode').value = t.trim(); $('#tgo').click(); }, 1200); })();
+
+/* abandoned cart reminder: shown when a customer comes back with items still in the cart */
+(function () {
+  const go = () => {
+    try {
+      const n = Object.values(state.cart || {}).reduce((s, q) => s + q, 0), ts = +localStorage.getItem('vx_cart_ts') || 0;
+      if (!n || Date.now() - ts < 20 * 60000 || sessionStorage.getItem('vx_rem')) return;
+      sessionStorage.setItem('vx_rem', '1');
+      const el = document.createElement('div'); el.className = 'remind';
+      el.innerHTML = `<span>🛒 لسه عندك ${n} منتج في السلة. كمّل طلبك!</span><button id="remGo">افتح السلة</button><button id="remX" aria-label="إغلاق">✕</button>`;
+      document.body.appendChild(el);
+      $('#remGo').onclick = () => { el.remove(); $('#cartBtn').click(); };
+      $('#remX').onclick = () => el.remove();
+    } catch (e) {}
+  };
+  const t = setInterval(() => { if (state.products && state.products.length) { clearInterval(t); setTimeout(go, 800); } }, 400);
+  setTimeout(() => clearInterval(t), 15000);
+})();
