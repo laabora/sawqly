@@ -1,0 +1,28 @@
+name: product-pages
+on:
+  repository_dispatch:
+    types: [products-changed]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: product-pages
+  cancel-in-progress: false
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node push/gen.js
+        env:
+          SUPABASE_URL: https://ocyiovjqjflwwphhumdj.supabase.co
+          SUPABASE_ANON: sb_publishable_0Bu_AsaMXxV-oFc8Dd7psA_xeb7VH3b
+      - run: |
+          git config user.name "vexora-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A p sitemap.xml
+          git diff --cached --quiet || (git commit -m "update product pages" && git pull --rebase origin main && git push)
