@@ -303,10 +303,11 @@ async function renderSettings() {
   $('#panel').innerHTML = `<h2 class="pt">إعدادات الشحن</h2><div class="panel" style="background:var(--cream)">
     <div class="f"><label>سعر الشحن (ج.م) — اكتب 0 للشحن المجاني</label><input id="sf" type="number" min="0" step="0.01" style="direction:ltr" value="${s ? s.shipping_fee : 0}"></div>
     <div class="f"><label>شحن مجاني عند طلب بقيمة (ج.م) أو أكثر — اتركه فاضي لو مفيش</label><input id="sm" type="number" min="0" step="0.01" style="direction:ltr" value="${s && s.free_shipping_min != null ? s.free_shipping_min : ''}"></div>
+    <div class="f"><label>شريط الإعلان أعلى المتجر (اتركه فاضي لإخفائه)</label><input id="stx" maxlength="160" value="${esc(s && s.ticker_text || '')}" placeholder="مثال: خصم 20% لآخر اليوم"></div>
     <button class="btn coral" id="saveS">حفظ</button></div>
     <div class="muted" style="margin-top:8px">الشحن حاليًا سعر واحد (بداية من كفر الشيخ). الحد الأدنى للشحن المجاني يُحسب بعد خصم الكوبون.</div>`;
   $('#saveS').onclick = async () => {
-    const { error } = await sb.from('settings').update({ shipping_fee: parseFloat($('#sf').value) || 0, free_shipping_min: $('#sm').value === '' ? null : parseFloat($('#sm').value) }).eq('id', 1);
+    const { error } = await sb.from('settings').update({ shipping_fee: parseFloat($('#sf').value) || 0, free_shipping_min: $('#sm').value === '' ? null : parseFloat($('#sm').value), ticker_text: $('#stx').value.trim() || null }).eq('id', 1);
     toast(error ? 'تعذر الحفظ' : 'تم الحفظ ✓');
   };
 }
@@ -540,17 +541,17 @@ window.inqDel = async id => { if (confirm('حذف الرسالة؟')) { await sb
 
 /* ---------- WhatsApp campaign (manual, one customer at a time) ---------- */
 async function renderCampaign() {
-  const { data: orders } = await sb.from('orders').select('buyer_name,buyer_phone,created_at,total').order('created_at', { ascending: false }).limit(5000);
+  const { data: orders } = await sb.from('orders').select('buyer_name,buyer_phone,created_at,total').eq('marketing_optin', true).order('created_at', { ascending: false }).limit(5000);
   const m = {};
   (orders || []).forEach(o => { const ph = waPhone(o.buyer_phone); if (!ph) return; const c = m[ph] = m[ph] || { ph, name: o.buyer_name, n: 0, sum: 0 }; c.n++; c.sum += Number(o.total); });
   window._camp = Object.values(m);
   const msg = localStorage.getItem('vx_camp_msg') || 'أهلاً {الاسم} 💜 عندنا عرض جديد في Vexora! ادخل شوف: ' + location.origin + location.pathname.replace(/[^/]*$/, '');
   const done = JSON.parse(localStorage.getItem('vx_camp_done') || '[]');
-  $('#panel').innerHTML = `<h2 class="pt">حملات واتساب (${window._camp.length} عميل)</h2>
-    <div class="muted" style="margin-bottom:8px">اكتب الرسالة، وبعدين اضغط "إرسال" قدام كل عميل: بيفتح واتساب والرسالة جاهزة وانت اللي بتضغط إرسال. مفيش إرسال تلقائي للكل (واتساب بيحظر ده، والخدمات المدفوعة مش مستخدمة). استخدمها لعملاء طلبوا منك قبل كده بس، ولا تبعت لحد قال لا.</div>
+  $('#panel').innerHTML = `<h2 class="pt">حملات واتساب (${window._camp.length} عميل وافق على العروض)</h2>
+    <div class="muted" style="margin-bottom:8px">اكتب الرسالة، وبعدين اضغط "إرسال" قدام كل عميل: بيفتح واتساب والرسالة جاهزة وانت اللي بتضغط إرسال. مفيش إرسال تلقائي للكل (واتساب بيحظر ده، والخدمات المدفوعة مش مستخدمة). القائمة فيها بس العملاء اللي علّموا على «أوافق على عروض واتساب» وهم بيطلبوا. مفيش حد بيتضاف تلقائيًا.</div>
     <div class="f"><label>نص الرسالة ({الاسم} بيتبدل باسم العميل)</label><textarea id="campMsg" rows="4">${esc(msg)}</textarea></div>
     ${window._camp.map(c => `<div class="row" id="cr-${c.ph}" style="${done.includes(c.ph) ? 'opacity:.5' : ''}"><div class="grow"><b>${esc(c.name)}</b> <span class="muted" dir="ltr">${c.ph}</span><br><span class="muted">${c.n} طلب · ${egp(c.sum)}</span></div>
-      <button class="btn sm" style="background:#25d366" onclick="campSend('${c.ph}')">💬 إرسال</button></div>`).join('') || '<div class="empty">لا يوجد عملاء بأرقام بعد</div>'}
+      <button class="btn sm" style="background:#25d366" onclick="campSend('${c.ph}')">💬 إرسال</button></div>`).join('') || '<div class="empty">لسه مفيش عملاء وافقوا على استلام العروض</div>'}
     ${done.length ? '<button class="btn ghost sm" onclick="campReset()">إعادة ضبط علامات "تم"</button>' : ''}`;
   $('#campMsg').oninput = e => localStorage.setItem('vx_camp_msg', e.target.value);
 }
