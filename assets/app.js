@@ -405,7 +405,7 @@ load();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const bar = document.getElementById('installBar');
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (standalone || localStorage.getItem('vex_installed')) return;
+  if (standalone) return;
   let dp = null;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   bar.style.display = '';
