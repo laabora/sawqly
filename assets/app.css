@@ -174,3 +174,11 @@ body.dark .hero h1{color:#fff}
 .askrow{display:flex;gap:6px;margin-top:6px}.askrow button{flex:1;background:var(--card);border:1.5px solid var(--teal);color:var(--teal);border-radius:12px;padding:8px;font-weight:700;font-size:.85rem}
 body.dark .askrow button{color:#d9c6ff;border-color:#7a55c0}
 .fm label{display:block;font-weight:700;font-size:.9rem;margin:10px 0 4px}.fm input,.fm textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px}
+
+.ticker{background:#ff8a1f;color:#fff;font-weight:800;font-size:.9rem;overflow:hidden;white-space:nowrap;padding:6px 0}
+.ticker .tk{display:inline-block;padding-inline-start:100%;animation:tk 18s linear infinite}
+@keyframes tk{from{transform:translateX(0)}to{transform:translateX(100%)}}
+body.en .ticker .tk{animation-name:tk2}@keyframes tk2{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+.cd{display:inline-block;background:#fff0e0;color:#b45309;border-radius:10px;padding:2px 10px;font-size:.8rem;font-weight:800;margin:4px 0}
+body.dark .cd{background:#4a2c10;color:#ffc27a}
+body.en{font-family:'Cairo',system-ui,sans-serif}
