@@ -54,6 +54,8 @@ async function load() {
   state.products = prods || []; state.categories = cats || [];
   state.payments = pays || []; state.wa = was || [];
   renderBanners(); renderCats(); renderHome(); renderGrid(); renderWa(); loadCart(); renderCart();
+  const pp = new URLSearchParams(location.search).get('p');
+  if (pp && pp.length >= 6) { const f = state.products.find(x => x.id.startsWith(pp)); if (f) openProduct(f.id); }
 }
 
 function renderCats() {
@@ -101,13 +103,14 @@ function renderGrid() {
   }
   grid.innerHTML = list.map(p => `
     <div class="pcard" id="card-${p.id}">
-      <div class="img">${p.image_url ? `<img src="${p.image_url}" alt="" loading="lazy">` : '🛍️'}<button class="favbtn${state.favs.includes(p.id) ? ' on' : ''}" aria-label="المفضلة" onclick="toggleFav('${p.id}')">${state.favs.includes(p.id) ? '❤️' : '🤍'}</button></div>
+      <div class="img" onclick="openProduct('${p.id}')">${p.image_url ? `<img src="${p.image_url}" alt="" loading="lazy">` : '🛍️'}<button class="favbtn${state.favs.includes(p.id) ? ' on' : ''}" aria-label="المفضلة" onclick="event.stopPropagation();toggleFav('${p.id}')">${state.favs.includes(p.id) ? '❤️' : '🤍'}</button></div>
       <div class="body">
         ${p.category_name ? `<span class="cat">${p.category_name}</span>` : ''}
-        <h3>${esc(p.name)}</h3>
+        <h3 onclick="openProduct('${p.id}')" style="cursor:pointer">${esc(p.name)}</h3>
         ${ratingHtml(p.id)}
         ${p.description ? `<div class="desc">${esc(p.description)}</div>` : ''}
         <div class="price">${priceHtml(p)}</div>
+        ${bundleHtml(p)}
         ${(p.sizes || []).length ? `<select class="opt" id="sz-${p.id}"><option value="">اختر المقاس</option>${p.sizes.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
         ${(p.colors || []).length ? `<select class="opt" id="cl-${p.id}"><option value="">اختر اللون</option>${p.colors.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
         <div class="actions">
@@ -192,6 +195,48 @@ async function openReviews(id) {
     renderGrid(); closeModal();
   };
 }
+/* product details + share */
+function productLink(id) { return new URL('p/' + id.slice(0, 8) + '.html', document.baseURI).href; }
+function shareProduct(id) {
+  const p = state.products.find(x => x.id === id); if (!p) return;
+  const url = productLink(id);
+  if (navigator.share) { navigator.share({ title: p.name + ' | Vexora', url }).catch(() => {}); return; }
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('تم نسخ رابط المنتج ✓'), () => prompt('انسخ الرابط:', url));
+}
+function openProduct(id) {
+  const p = state.products.find(x => x.id === id); if (!p) return;
+  closeDrawer(); $('#modal').classList.add('open');
+  $('#modalBody').innerHTML = `<div class="pd">
+    <div class="pdimg">${p.image_url ? `<img src="${p.image_url}" alt="${esc(p.name)}">` : '🛍️'}</div>
+    ${p.category_name ? `<span class="cat">${esc(p.category_name)}</span>` : ''}
+    <h2>${esc(p.name)}</h2>${ratingHtml(p.id)}
+    <div class="price">${priceHtml(p)}</div>${bundleHtml(p)}
+    ${p.description ? `<div class="pgbody" style="margin:8px 0">${esc(p.description)}</div>` : ''}
+    ${(p.sizes || []).length ? `<select class="opt" id="msz-${p.id}"><option value="">اختر المقاس</option>${p.sizes.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
+    ${(p.colors || []).length ? `<select class="opt" id="mcl-${p.id}"><option value="">اختر اللون</option>${p.colors.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
+    <div class="actions"><button class="btn-add" onclick="addCart('${p.id}','m')">أضف للسلة</button><button class="btn-buy" onclick="buyNow('${p.id}','m')">اشترِ الآن</button></div>
+    ${state.wa.length ? `<button class="btn-wa" onclick="waOrder('${p.id}','m')">📱 اطلب عبر واتساب</button>` : ''}
+    <button class="btn-wa" style="margin-top:6px" onclick="shareProduct('${p.id}')">🔗 مشاركة المنتج</button></div>`;
+}
+/* cart suggestions */
+const sugCache = {};
+async function renderSuggest() {
+  const el = $('#csug'), ids = Object.keys(state.cart).map(k => k.split('|')[0]);
+  if (!ids.length) { el.innerHTML = ''; return; }
+  const key = ids.sort().join(',');
+  if (!sugCache[key]) {
+    const { data } = await sb.rpc('also_bought', { p_ids: ids, p_limit: 6 });
+    let list = (data || []).map(r => state.products.find(p => p.id === r.product_id)).filter(Boolean);
+    if (list.length < 3) {
+      const cats = new Set(ids.map(i => (state.products.find(p => p.id === i) || {}).category_id));
+      const more = state.products.filter(p => !ids.includes(p.id) && !list.includes(p)).sort((a, b) => (cats.has(b.category_id) ? 1 : 0) - (cats.has(a.category_id) ? 1 : 0));
+      list = list.concat(more);
+    }
+    sugCache[key] = list.slice(0, 4).map(p => p.id);
+  }
+  const items = sugCache[key].map(i => state.products.find(p => p.id === i)).filter(p => p && !ids.includes(p.id));
+  el.innerHTML = items.length ? `<div class="sugt">قد يعجبك أيضًا</div><div class="hrow">${items.map(p => `<div class="mini" onclick="openProduct('${p.id}')"><div class="mi">${p.image_url ? `<img src="${p.image_url}" alt="" loading="lazy">` : '🛍️'}</div><div class="mn">${esc(p.name)}</div><div class="mp">${egp(p.effective_price)}</div></div>`).join('')}</div>` : '';
+}
 /* info pages */
 function openPage(slug) {
   const g = state.pages[slug]; if (!g) return;
@@ -203,18 +248,19 @@ function esc(s) { return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 /* cart */
 function loadCart() { try { state.cart = JSON.parse(localStorage.getItem('sawqly_cart') || '{}'); } catch { state.cart = {}; } }
 function saveCart() { localStorage.setItem('sawqly_cart', JSON.stringify(state.cart)); renderCart(); }
-function pick(id) {
+function pick(id, pre) {
+  pre = pre || '';
   const p = state.products.find(x => x.id === id); if (!p) return null;
-  const sz = document.getElementById('sz-' + id), cl = document.getElementById('cl-' + id);
+  const sz = document.getElementById(pre + 'sz-' + id), cl = document.getElementById(pre + 'cl-' + id);
   const size = sz ? sz.value : '', color = cl ? cl.value : '';
   if ((p.sizes || []).length && !size) { toast('اختر المقاس أولًا'); return null; }
   if ((p.colors || []).length && !color) { toast('اختر اللون أولًا'); return null; }
   return [id, size, color].filter((x, i) => i === 0 || x).join('|') + (size || color ? '' : '');
 }
 function keyOf(id, size, color) { return size || color ? `${id}|${size || ''}|${color || ''}` : id; }
-function pickKey(id) { const p = pick(id); if (p === null) return null; const sz = document.getElementById('sz-' + id), cl = document.getElementById('cl-' + id); return keyOf(id, sz ? sz.value : '', cl ? cl.value : ''); }
-function addCart(id) { const k = pickKey(id); if (!k) return; state.cart[k] = (state.cart[k] || 0) + 1; saveCart(); toast('تمت الإضافة للسلة ✓'); openDrawer(); }
-function buyNow(id) { const k = pickKey(id); if (!k) return; state.cart = { [k]: 1 }; saveCart(); openCheckout(); }
+function pickKey(id, pre) { pre = pre || ''; const p = pick(id, pre); if (p === null) return null; const sz = document.getElementById(pre + 'sz-' + id), cl = document.getElementById(pre + 'cl-' + id); return keyOf(id, sz ? sz.value : '', cl ? cl.value : ''); }
+function addCart(id, pre) { const k = pickKey(id, pre); if (!k) return; closeModal(); state.cart[k] = (state.cart[k] || 0) + 1; saveCart(); toast('تمت الإضافة للسلة ✓'); openDrawer(); }
+function buyNow(id, pre) { const k = pickKey(id, pre); if (!k) return; state.cart = { [k]: 1 }; saveCart(); openCheckout(); }
 function setQtyK(enc, q) { const k = decodeURIComponent(enc); if (q <= 0) delete state.cart[k]; else state.cart[k] = q; saveCart(); }
 function cartItems() {
   return Object.entries(state.cart).map(([key, qty]) => {
@@ -222,11 +268,21 @@ function cartItems() {
     return { key, p: state.products.find(x => x.id === id), qty, size: size || '', color: color || '' };
   }).filter(x => x.p);
 }
-function cartTotal() { return cartItems().reduce((s, x) => s + x.p.effective_price * x.qty, 0); }
+function lineTotal(p, qty) {
+  let n = p.effective_price * qty;
+  if (p.bundle_qty && p.bundle_price && qty >= p.bundle_qty) {
+    const b = Math.floor(qty / p.bundle_qty) * Number(p.bundle_price) + (qty % p.bundle_qty) * p.effective_price;
+    if (b < n) n = b;
+  }
+  return Math.round(n * 100) / 100;
+}
+function bundleHtml(p) { return p.bundle_qty && p.bundle_price ? `<span class="bundle">🎁 اشترِ ${p.bundle_qty} بـ ${egp(Number(p.bundle_price))}</span>` : ''; }
+function cartTotal() { return cartItems().reduce((s, x) => s + lineTotal(x.p, x.qty), 0); }
 function grand() { return Math.max(0, cartTotal() - state.quote.discount + state.quote.shipping); }
-function waOrder(id) {
+function waOrder(id, pre) {
+  pre = pre || '';
   const p = state.products.find(x => x.id === id); if (!p || !state.wa.length) return;
-  const sz = document.getElementById('sz-' + id), cl = document.getElementById('cl-' + id);
+  const sz = document.getElementById(pre + 'sz-' + id), cl = document.getElementById(pre + 'cl-' + id);
   if (sz && !sz.value) { toast('اختر المقاس أولًا'); return; }
   if (cl && !cl.value) { toast('اختر اللون أولًا'); return; }
   const txt = `أريد طلب: ${p.name}${sz ? ' - المقاس: ' + sz.value : ''}${cl ? ' - اللون: ' + cl.value : ''} - السعر: ${egp(p.effective_price)}`;
@@ -237,10 +293,11 @@ function renderCart() {
   const items = cartItems();
   $('#cartCount').textContent = items.reduce((s, x) => s + x.qty, 0);
   $('#cartTotal').textContent = egp(cartTotal());
+  renderSuggest();
   $('#citems').innerHTML = items.length ? items.map(({ key, p, qty, size, color }) => { const k = encodeURIComponent(key); return `
     <div class="citem">
       <div class="th">${p.image_url ? `<img src="${p.image_url}">` : '🛍️'}</div>
-      <div class="inf"><div class="nm">${esc(p.name)}</div>${size || color ? `<div class="muted2">${[size && 'مقاس ' + esc(size), color && 'لون ' + esc(color)].filter(Boolean).join(' · ')}</div>` : ''}<div class="pr">${egp(p.effective_price)}</div></div>
+      <div class="inf"><div class="nm">${esc(p.name)}</div>${size || color ? `<div class="muted2">${[size && 'مقاس ' + esc(size), color && 'لون ' + esc(color)].filter(Boolean).join(' · ')}</div>` : ''}<div class="pr">${egp(lineTotal(p, qty))}${qty > 1 ? ` <span class="muted2">(${qty} قطع)</span>` : ''}</div></div>
       <div class="qty">
         <button onclick="setQtyK('${k}',${qty + 1})">+</button><b>${qty}</b>
         <button onclick="setQtyK('${k}',${qty - 1})">−</button>
