@@ -192,3 +192,4 @@ body.dark .rvph{color:#d9c6ff;border-color:#7a55c0}
 body.dark .remind{background:#4a2a8a}
 
 .soldout{background:#fdecea;color:#c0392b;text-align:center;font-weight:800;padding:12px;border-radius:12px;margin-top:8px}
+.stk{display:inline-block;font-size:.75rem;font-weight:800;padding:2px 8px;border-radius:8px;margin-inline-end:6px}.stk.out{background:#fdecea;color:#c0392b}.stk.low{background:#fff4e0;color:#b9770e}.pcard .stk.out~h3{opacity:.6}
