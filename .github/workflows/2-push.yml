@@ -1,0 +1,20 @@
+name: new-order-push
+on:
+  repository_dispatch:
+    types: [new-order]
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save --no-audit --no-fund web-push
+      - run: node push/send.js
+        env:
+          SUPABASE_URL: https://ocyiovjqjflwwphhumdj.supabase.co
+          SUPABASE_ANON: sb_publishable_0Bu_AsaMXxV-oFc8Dd7psA_xeb7VH3b
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+          ORDER_ID: ${{ github.event.client_payload.order_id }}
