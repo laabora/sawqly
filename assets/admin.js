@@ -421,3 +421,12 @@ boot().catch(() => {
   $('#authBox').style.display = '';
   $('#authErr').style.display = ''; $('#authErr').textContent = 'حصل خطأ في التحميل. حدّث الصفحة أو جرّب شبكة تانية.';
 });
+
+/* admin as its own installable app */
+(function () {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  let dp = null; const b = document.getElementById('admInstall');
+  if (matchMedia('(display-mode: standalone)').matches) return;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; b.style.display = ''; });
+  b.onclick = async () => { if (dp) { dp.prompt(); await dp.userChoice; dp = null; b.style.display = 'none'; } };
+})();
