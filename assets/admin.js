@@ -119,6 +119,7 @@ async function renderOrders(quiet) {
   const { data: items } = await sb.from('order_items').select('*').limit(500);
   const byOrder = {}; (items || []).forEach(i => { (byOrder[i.order_id] = byOrder[i.order_id] || []).push(i); });
   window._ord = orders || []; window._ordItems = byOrder;
+  const { data: low } = await sb.from('products').select('name,stock').not('stock', 'is', null).lte('stock', LOW_STOCK).order('stock');
   const late = (orders || []).filter(isLate);
   const newCount = (orders || []).filter(o => o.status === 'new').length;
   const bdg = $('#ordBdg');
@@ -126,7 +127,7 @@ async function renderOrders(quiet) {
   if (lastNewCount !== null && newCount > lastNewCount) notifyNew(newCount);
   if (false) { const n = (orders || []).find(o => o.status === 'new'); toast('طلب جديد وصل! 🔔' + (n ? (n.payment_method === 'cod' ? ' — الدفع عند الاستلام' : ' — دفع أونلاين') : '')); }
   lastNewCount = newCount;
-  $('#panel').innerHTML = `<h2 class="pt">الطلبات (${(orders || []).length}) <button class="btn ghost sm" onclick="exportCsv()">⬇️ تصدير Excel/CSV</button></h2>` + (late.length ? `<div class="latebar">⚠️ فيه ${late.length} طلب جديد متأخر أكتر من ${LATE_H} ساعات ولسه ما اتراجعش</div>` : '') + ((orders || []).length ? orders.map(o => `
+  $('#panel').innerHTML = `<h2 class="pt">الطلبات (${(orders || []).length}) <button class="btn ghost sm" onclick="exportCsv()">⬇️ تصدير Excel/CSV</button></h2>` + ((low || []).length ? `<div class="latebar">📦 مخزون على وشك النفاد: ${(low || []).map(x => esc(x.name) + ' (' + x.stock + ')').join('، ')}</div>` : '') + (late.length ? `<div class="latebar">⚠️ فيه ${late.length} طلب جديد متأخر أكتر من ${LATE_H} ساعات ولسه ما اتراجعش</div>` : '') + ((orders || []).length ? orders.map(o => `
     <div class="row" style="align-items:flex-start">
       <div class="grow">
         <div><b class="${o.status === 'new' ? 'new' : (o.status === 'delivered' ? 'done-txt' : '')}">${esc(o.buyer_name)}</b>${isLate(o) ? ` <span class="latebdg">⚠️ متأخر ${Math.floor((Date.now() - new Date(o.created_at)) / 3600000)} ساعة</span>` : ''}
@@ -142,7 +143,7 @@ async function renderOrders(quiet) {
       <button class="btn ghost sm" onclick="printInvoice('${o.id}')">🖨️ فاتورة</button></div>
     </div>`).join('') : '<div class="empty">لا توجد طلبات بعد</div>');
 }
-const LATE_H = 3;
+const LATE_H = 3, LOW_STOCK = 3;
 const isLate = o => o.status === 'new' && (Date.now() - new Date(o.created_at)) > LATE_H * 3600000;
 function waPhone(ph) {
   let d = String(ph || '').replace(/\D/g, ''); if (!d) return '';
@@ -150,7 +151,7 @@ function waPhone(ph) {
   return d.length >= 10 ? d : '';
 }
 function waLink(o) {
-  const msg = `أهلاً ${o.buyer_name}، شكرًا لطلبك من Vexora 💜\nرقم طلبك: ${o.id.slice(0, 8)}\nالإجمالي: ${egp(o.total)} (${o.payment_method === 'cod' ? 'الدفع عند الاستلام' : 'دفع أونلاين'})\nتم تأكيد الطلب وهنتواصل معاك قريب للتوصيل. تقدر تتابع حالته من زر «تتبع طلبك» في المتجر.`;
+  const msg = `أهلاً ${o.buyer_name}، شكرًا لطلبك من Vexora 💜\nرقم طلبك: ${o.id.slice(0, 8)}\nالإجمالي: ${egp(o.total)} (${o.payment_method === 'cod' ? 'الدفع عند الاستلام' : 'دفع أونلاين'})\nتم تأكيد الطلب وهنتواصل معاك قريب للتوصيل. تابع حالة طلبك من هنا: ${location.origin}${location.pathname.replace(/[^/]*$/, '')}?track=${o.id.slice(0, 8)}`;
   return 'https://wa.me/' + waPhone(o.buyer_phone) + '?text=' + encodeURIComponent(msg);
 }
 const itemTotal = i => i.line_total != null ? Number(i.line_total) : i.unit_price * i.qty;
@@ -277,7 +278,7 @@ async function renderReviews() {
   ]);
   const nm = {}; (prods || []).forEach(p => nm[p.id] = p.name);
   $('#panel').innerHTML = `<h2 class="pt">تقييمات العملاء (${(rows || []).length})</h2>` + ((rows || []).map(r => `<div class="row"><div class="grow"><b>${esc(r.name)}</b> <span style="color:#f5a623">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span> <span class="muted">· ${esc(nm[r.product_id] || '')}${r.hidden ? ' · (مخفي)' : ''}</span>
-    ${r.comment ? `<div>${esc(r.comment)}</div>` : ''}</div>
+    ${r.comment ? `<div>${esc(r.comment)}</div>` : ''}${r.image_url ? `<a href="${esc(r.image_url)}" target="_blank" rel="noopener"><img src="${esc(r.image_url)}" style="max-width:90px;max-height:90px;border-radius:8px;margin-top:4px"></a>` : ''}</div>
     <button class="btn ghost sm" onclick="hideR('${r.id}',${!r.hidden})">${r.hidden ? 'إظهار' : 'إخفاء'}</button>
     <button class="btn danger sm" onclick="delR('${r.id}')">حذف</button></div>`).join('') || '<div class="empty">لا توجد تقييمات بعد</div>');
 }
@@ -315,10 +316,12 @@ async function renderSettings() {
 /* ---------- products ---------- */
 let editId = null, imgFile = null;
 async function renderProducts() {
-  const [{ data: prods }, { data: cats }] = await Promise.all([
+  const [{ data: prods }, { data: cats }, { data: stk }] = await Promise.all([
     sb.from('products_public').select('*').order('created_at', { ascending: false }),
     sb.from('categories').select('*').order('sort').order('name_ar'),
+    sb.from('products').select('id,stock'),
   ]);
+  window._stock = {}; (stk || []).forEach(s => window._stock[s.id] = s.stock);
   editId = null; imgFile = null;
   $('#panel').innerHTML = `
     <h2 class="pt">المنتجات (${(prods || []).length})</h2>
@@ -338,6 +341,7 @@ async function renderProducts() {
         <div class="f"><label>الألوان (اختياري، افصل بفاصلة)</label><input id="pcolors" placeholder="أحمر, أسود, أبيض"></div>
       </div>
       <div class="grid2">
+        <div class="f"><label>الكمية المتاحة (اختياري، بتنقص مع كل طلب)</label><input id="pstock" type="number" min="0" step="1" style="direction:ltr" placeholder="مثال: 10"></div>
         <div class="f"><label>عرض باقة: عدد القطع (اختياري، 2 فأكثر)</label><input id="pbq" type="number" min="2" step="1" style="direction:ltr" placeholder="مثال: 2"></div>
         <div class="f"><label>سعر الباقة الكلي (ج.م)</label><input id="pbp" type="number" min="0" step="0.01" style="direction:ltr" placeholder="مثال: 150"></div>
       </div>
@@ -354,7 +358,7 @@ async function renderProducts() {
       <div class="row">
         <div class="th2">${p.image_url ? `<img src="${p.image_url}">` : '🛍️'}</div>
         <div class="grow"><b>${esc(p.name)}</b> <span class="muted">${esc(p.category_name || '')}</span>
-          <div class="muted">${(p.sizes || []).length ? 'مقاسات: ' + esc(p.sizes.join('/')) + ' · ' : ''}${(p.colors || []).length ? 'ألوان: ' + esc(p.colors.join('/')) + ' · ' : ''}${p.bundle_qty ? '🎁 ' + p.bundle_qty + ' بـ ' + egp(p.bundle_price) + ' · ' : ''}${egp(p.price)}${p.discount_price ? ` → خصم: ${egp(p.discount_price)}` : ''}${p.active ? '' : ' · (مخفي)'}</div></div>
+          <div class="muted">${(p.sizes || []).length ? 'مقاسات: ' + esc(p.sizes.join('/')) + ' · ' : ''}${(p.colors || []).length ? 'ألوان: ' + esc(p.colors.join('/')) + ' · ' : ''}${(window._stock || {})[p.id] != null ? ((window._stock[p.id] <= LOW_STOCK ? '<b style="color:#c0392b">⚠️ المتاح: ' : '📦 المتاح: ') + window._stock[p.id] + (window._stock[p.id] <= LOW_STOCK ? '</b>' : '') + ' · ') : ''}${p.bundle_qty ? '🎁 ' + p.bundle_qty + ' بـ ' + egp(p.bundle_price) + ' · ' : ''}${egp(p.price)}${p.discount_price ? ` → خصم: ${egp(p.discount_price)}` : ''}${p.active ? '' : ' · (مخفي)'}</div></div>
         <button class="btn ghost sm" onclick="editP('${p.id}')">تعديل</button>
         <button class="btn ${p.active ? 'ghost' : ''} sm" onclick="toggleP('${p.id}',${!p.active})">${p.active ? 'إخفاء' : 'إظهار'}</button>
         <button class="btn danger sm" onclick="delP('${p.id}')">حذف</button>
@@ -373,7 +377,7 @@ window.editP = id => {
   $('#pname').value = p.name; $('#pcat').value = p.category_id || '';
   $('#pprice').value = p.price; $('#pdesc').value = p.description || '';
   $('#pdisc').value = p.discount_price ?? '';
-  $('#pbq').value = p.bundle_qty ?? ''; $('#pbp').value = p.bundle_price ?? '';
+  $('#pstock').value = (window._stock || {})[id] ?? ''; $('#pbq').value = p.bundle_qty ?? ''; $('#pbp').value = p.bundle_price ?? '';
   $('#psizes').value = (p.sizes || []).join(', '); $('#pcolors').value = (p.colors || []).join(', ');
   $('#pds').value = p.discount_starts_at ? toLocal(p.discount_starts_at) : '';
   $('#pde').value = p.discount_ends_at ? toLocal(p.discount_ends_at) : '';
@@ -410,6 +414,7 @@ async function saveProduct() {
     category_id: $('#pcat').value || null,
     sizes: splitList($('#psizes').value), colors: splitList($('#pcolors').value),
     bundle_qty: bq || null, bundle_price: bq ? bp : null,
+    stock: $('#pstock').value === '' ? null : Math.max(0, parseInt($('#pstock').value) || 0),
     discount_price: $('#pdisc').value ? parseFloat($('#pdisc').value) : null,
     discount_starts_at: toIso($('#pds').value),
     discount_ends_at: toIso($('#pde').value),
