@@ -7,26 +7,28 @@ const egp = n => (Math.round(n * 100) / 100).toLocaleString('en-EG') + ' ج.م';
 /* Arabic text normalization for tolerant search */
 function norm(s) {
   return (s || '').toLowerCase()
-    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ـ/g, '').replace(/(.)\1+/g, '$1')
     .replace(/[ً-ْٰ]/g, '')
     .replace(/[^\u0600-\u06FFa-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ').trim();
 }
-function lev(a, b) {
-  if (Math.abs(a.length - b.length) > 1) return 9;
-  const m = a.length, n = b.length, d = [];
-  for (let i = 0; i <= m; i++) { d[i] = [i]; for (let j = 1; j <= n; j++) d[i][j] = i === 0 ? j : 0; }
-  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++)
-    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
-  return d[m][n];
+function lev(a, b, mx) {
+  if (Math.abs(a.length - b.length) > mx) return 9;
+  const m = a.length, n = b.length; let prev = []; for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); prev = cur; }
+  return prev[n];
 }
+const tol = s => s.length >= 7 ? 2 : s.length >= 4 ? 1 : 0;
 function matches(p, q) {
   const hay = norm(p.name + ' ' + (p.description || '') + ' ' + (p.category_name || ''));
   const qn = norm(q);
   if (!qn) return true;
-  if (hay.includes(qn)) return true;
-  const hts = hay.split(' ');
-  return qn.split(' ').every(qt => hts.some(ht => ht.includes(qt) || (qt.length > 2 && lev(ht, qt) <= 1)));
+  const hc = hay.replace(/ /g, ''), qc = qn.replace(/ /g, '');
+  if (hc.includes(qc)) return true;
+  const hts = hay.split(' ').filter(Boolean);
+  const cand = hts.slice(); for (let i = 0; i < hts.length - 1; i++) cand.push(hts[i] + hts[i + 1]);
+  if (qc.length >= 4 && cand.some(h => lev(h, qc, tol(qc)) <= tol(qc))) return true;
+  return qn.split(' ').every(qt => cand.some(h => h.includes(qt) || (qt.length >= 4 && lev(h, qt, tol(qt)) <= tol(qt)) || (qt.length >= 4 && h.length > qt.length && lev(h.slice(0, qt.length + 1), qt, 1) <= 1)));
 }
 function similar(p) {
   const toks = norm(p.name).split(' ').filter(t => t.length > 2);
@@ -51,6 +53,7 @@ async function load() {
   state.pages = {}; (pgs || []).forEach(g => state.pages[g.slug] = g);
   try { state.favs = JSON.parse(localStorage.getItem('vex_favs') || '[]'); } catch { state.favs = []; }
   if (sett) state.settings = sett;
+  renderTicker();
   state.products = prods || []; state.categories = cats || [];
   state.payments = pays || []; state.wa = was || [];
   renderBanners(); renderCats(); renderHome(); renderGrid(); renderWa(); loadCart(); renderCart();
@@ -77,6 +80,8 @@ function renderCats() {
   el.appendChild(fb);
 }
 
+function cdHtml(p) { return p.discount_active && p.discount_ends_at ? `<div class="cd" data-end="${p.discount_ends_at}">⏳ <span>ينتهي العرض بعد</span> <b></b></div>` : ''; }
+setInterval(() => { document.querySelectorAll('.cd').forEach(e => { const ms = new Date(e.dataset.end) - Date.now(); const b = e.querySelector('b'); if (ms <= 0) { e.style.display = 'none'; if (!e.dataset.done) { e.dataset.done = 1; load(); } return; } const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = String(Math.floor(s % 86400 / 3600)).padStart(2, '0'), m = String(Math.floor(s % 3600 / 60)).padStart(2, '0'), x = String(s % 60).padStart(2, '0'); b.textContent = (d ? d + (window.vxLang && vxLang() === 'en' ? 'd ' : ' يوم ') : '') + h + ':' + m + ':' + x; }); }, 1000);
 function priceHtml(p) {
   if (p.discount_active)
     return `<span class="now">${egp(p.effective_price)}</span><span class="old">${egp(p.price)}</span><span class="badge">خصم</span>`;
@@ -110,7 +115,7 @@ function renderGrid() {
         <h3 onclick="openProduct('${p.id}')" style="cursor:pointer">${esc(p.name)}</h3>
         ${ratingHtml(p.id)}
         ${p.description ? `<div class="desc">${esc(p.description)}</div>` : ''}
-        <div class="price">${priceHtml(p)}</div>
+        <div class="price">${priceHtml(p)}</div>${cdHtml(p)}
         ${bundleHtml(p)}
         ${(p.sizes || []).length ? `<select class="opt" id="sz-${p.id}"><option value="">اختر المقاس</option>${p.sizes.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
         ${(p.colors || []).length ? `<select class="opt" id="cl-${p.id}"><option value="">اختر اللون</option>${p.colors.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
@@ -145,7 +150,7 @@ function renderHome() {
     if (state.products.length >= 4) h += `<h2 class="sec">✨ وصل حديثًا</h2><div class="hrow">${state.products.slice(0, 8).map(mini).join('')}</div>`;
     if (h) h += `<h2 class="sec">كل المنتجات</h2>`;
   }
-  el.innerHTML = h;
+  el.innerHTML = h; renderRecent();
 }
 function gotoProduct(id) {
   const c = document.getElementById('card-' + id); if (!c) return;
@@ -206,12 +211,13 @@ function shareProduct(id) {
 }
 function openProduct(id) {
   const p = state.products.find(x => x.id === id); if (!p) return;
+  try { const r = JSON.parse(localStorage.getItem('vx_recent') || '[]').filter(x => x !== id); r.unshift(id); localStorage.setItem('vx_recent', JSON.stringify(r.slice(0, 10))); } catch (e) {}
   closeDrawer(); $('#modal').classList.add('open');
   $('#modalBody').innerHTML = `<div class="pd">
     <div class="pdimg">${p.image_url ? `<img src="${p.image_url}" alt="${esc(p.name)}">` : '🛍️'}</div>
     ${p.category_name ? `<span class="cat">${esc(p.category_name)}</span>` : ''}
     <h2>${esc(p.name)}</h2>${ratingHtml(p.id)}
-    <div class="price">${priceHtml(p)}</div>${bundleHtml(p)}
+    <div class="price">${priceHtml(p)}</div>${cdHtml(p)}${bundleHtml(p)}
     ${p.description ? `<div class="pgbody" style="margin:8px 0">${esc(p.description)}</div>` : ''}
     ${(p.sizes || []).length ? `<select class="opt" id="msz-${p.id}"><option value="">اختر المقاس</option>${p.sizes.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
     ${(p.colors || []).length ? `<select class="opt" id="mcl-${p.id}"><option value="">اختر اللون</option>${p.colors.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
@@ -329,6 +335,7 @@ function openCheckout() {
     <div class="f"><label>الشارع</label><input id="bstreet" placeholder="اسم الشارع"></div>
     <div class="f"><label>العمارة / رقم المبنى والشقة</label><input id="bbuilding" placeholder="مثال: عمارة 5، الدور الثالث، شقة 9"></div>
     <div class="f"><label>أقرب علامة مميزة</label><input id="blandmark" placeholder="مثال: بجوار مسجد النور"></div>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:.85rem;margin:6px 0"><input type="checkbox" id="bmk" style="width:auto;margin-top:4px"> <span>أوافق إنكم تبعتولي عروض Vexora على واتساب (اختياري، تقدر ترفض في أي وقت)</span></label>
     <label style="font-weight:800;font-size:.9rem">كوبون خصم (اختياري):</label>
     <div class="cprow"><input id="coupon" placeholder="اكتب كود الخصم" style="direction:ltr;text-align:right"><button type="button" class="cp" id="applyCoupon">تطبيق</button></div>
     <div class="sumbox" id="sumBox"></div>
@@ -389,7 +396,13 @@ function copyNum(btn, num) {
     setTimeout(() => { btn.textContent = 'نسخ'; btn.classList.remove('done'); }, 1800);
   });
 }
-function closeModal() { $('#modal').classList.remove('open'); }
+function closeModal() { $('#modal').classList.remove('open'); renderRecent(); }
+function renderRecent() {
+  const el = $('#recent'); if (!el) return;
+  let ids = []; try { ids = JSON.parse(localStorage.getItem('vx_recent') || '[]'); } catch (e) {}
+  const ps = ids.map(i => state.products.find(p => p.id === i)).filter(Boolean).slice(0, 8);
+  el.innerHTML = ps.length && state.cat === 'all' && !state.q && !state.onlyFavs ? `<h2 class="sec">👀 شاهدت مؤخرًا</h2><div class="hrow">${ps.map(mini).join('')}</div>` : '';
+}
 
 async function submitOrder() {
   const name = $('#bname').value.trim(), phone = $('#bphone').value.trim();
@@ -410,7 +423,7 @@ async function submitOrder() {
       proofUrl = SUPABASE_URL + '/storage/v1/object/public/order-proofs/' + path;
     }
     const orderId = crypto.randomUUID();
-    const { error: oErr } = await sb.from('orders').insert({ id: orderId, buyer_name: name, buyer_phone: phone, proof_url: proofUrl, payment_method: pm, coupon_code: state.quote.code, address_gov: gov, address_area: area, address_street: street, address_building: building, address_landmark: landmark });
+    const { error: oErr } = await sb.from('orders').insert({ id: orderId, buyer_name: name, buyer_phone: phone, proof_url: proofUrl, payment_method: pm, coupon_code: state.quote.code, address_gov: gov, address_area: area, address_street: street, address_building: building, address_landmark: landmark, marketing_optin: !!(document.querySelector('#bmk') && document.querySelector('#bmk').checked) });
     if (oErr) throw oErr;
     const items = cartItems().map(({ p, qty, size, color }) => ({ order_id: orderId, product_id: p.id, qty, size: size || null, color: color || null }));
     const { error: iErr } = await sb.from('order_items').insert(items);
@@ -514,4 +527,13 @@ function openInquiry(id, kind) {
     if (error) { console.error(error); toast('حدث خطأ، حاول مرة أخرى'); $('#iqs').disabled = false; return; }
     $('#modalBody').innerHTML = `<div class="success"><div class="big">✅</div><h2>وصلت رسالتك</h2><p>هنتواصل معاك على الرقم اللي كتبته.</p><button class="submit" onclick="closeModal()">تم</button></div>`;
   };
+}
+
+/* ticker + share */
+function renderTicker() { const t = (state.settings.ticker_text || '').trim(), el = $('#ticker'); if (!el) return; el.style.display = t ? '' : 'none'; if (t) el.innerHTML = '<div class="tk"><span>' + esc(t) + '</span></div>'; }
+function shareStore(kind) {
+  const url = location.origin + location.pathname.replace(/[^/]*$/, ''), msg = 'شوف متجر Vexora 💜 منتجات حلوة وتوصيل لحد البيت: ' + url;
+  if (kind === 'wa') window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  else if (kind === 'fb') window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank', 'noopener');
+  else if (navigator.share) navigator.share({ title: 'Vexora', text: msg, url }).catch(() => {});
 }
