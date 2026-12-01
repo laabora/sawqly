@@ -183,21 +183,31 @@ async function openReviews(id) {
     <div class="starpick" id="starpick">${[1,2,3,4,5].map(n => `<button type="button" data-n="${n}">☆</button>`).join('')}</div>
     <div class="f"><input id="rvname" maxlength="40" placeholder="اسمك"></div>
     <div class="f"><textarea id="rvtext" rows="2" maxlength="500" placeholder="رأيك في المنتج (اختياري)"></textarea></div>
+    <div class="f"><label class="rvph">📷 أضف صورة للمنتج (اختياري)<input id="rvimg" type="file" accept="image/*" style="display:none"></label><span id="rvimgn" class="muted2"></span></div>
     <button class="submit" id="rvgo">إرسال التقييم</button></div>`;
   let rating = 0;
   document.querySelectorAll('#starpick button').forEach(b => b.onclick = () => { rating = +b.dataset.n; document.querySelectorAll('#starpick button').forEach(x => { x.textContent = +x.dataset.n <= rating ? '★' : '☆'; x.classList.toggle('on', +x.dataset.n <= rating); }); });
   const load = async () => {
-    const { data } = await sb.from('reviews').select('name,rating,comment,created_at').eq('product_id', id).eq('hidden', false).order('created_at', { ascending: false }).limit(30);
-    $('#rvlist').innerHTML = (data || []).length ? data.map(r => `<div class="rv"><div><b>${esc(r.name)}</b> <span class="stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span></div>${r.comment ? `<div>${esc(r.comment)}</div>` : ''}</div>`).join('') : 'لا توجد تقييمات بعد.';
+    const { data } = await sb.from('reviews').select('name,rating,comment,image_url,created_at').eq('product_id', id).eq('hidden', false).order('created_at', { ascending: false }).limit(30);
+    $('#rvlist').innerHTML = (data || []).length ? data.map(r => `<div class="rv"><div><b>${esc(r.name)}</b> <span class="stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span></div>${r.comment ? `<div>${esc(r.comment)}</div>` : ''}${r.image_url ? `<img class="rvimg" src="${esc(r.image_url)}" alt="" loading="lazy" onclick="window.open(this.src,'_blank')">` : ''}</div>`).join('') : 'لا توجد تقييمات بعد.';
   };
   load();
+  $('#rvimg').onchange = e => { $('#rvimgn').textContent = e.target.files[0] ? 'تم اختيار الصورة ✓' : ''; };
   $('#rvgo').onclick = async () => {
     const done = JSON.parse(localStorage.getItem('vex_rated') || '[]');
     if (done.includes(id)) { toast('قيّمت المنتج ده قبل كده'); return; }
     const name = $('#rvname').value.trim();
     if (!rating) { toast('اختر عدد النجوم'); return; }
     if (!name) { toast('اكتب اسمك'); return; }
-    const { error } = await sb.from('reviews').insert({ product_id: id, name, rating, comment: $('#rvtext').value.trim() || null });
+    let image_url = null; const f = $('#rvimg').files[0];
+    if (f) {
+      try {
+        const blob = await shrinkImg(f); const path = Date.now() + '-' + Math.random().toString(36).slice(2) + '.jpg';
+        const { error: ue } = await sb.storage.from('review-photos').upload(path, blob, { contentType: 'image/jpeg' });
+        if (ue) throw ue; image_url = SUPABASE_URL + '/storage/v1/object/public/review-photos/' + path;
+      } catch (e) { console.error(e); toast('تعذر رفع الصورة'); return; }
+    }
+    const { error } = await sb.from('reviews').insert({ product_id: id, name, rating, comment: $('#rvtext').value.trim() || null, image_url });
     if (error) { toast('تعذر إرسال التقييم'); return; }
     done.push(id); localStorage.setItem('vex_rated', JSON.stringify(done));
     toast('شكرًا على تقييمك ✓');
@@ -542,3 +552,13 @@ function shareStore(kind) {
   else if (navigator.share) navigator.share({ title: 'Vexora', text: msg, url }).catch(() => {});
 }
  
+
+function shrinkImg(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const s = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('img')), 'image/jpeg', 0.8); };
+    img.onerror = () => rej(new Error('img')); img.src = u;
+  });
+}
+/* tracking deep link: ?track=<order number> */
+(function () { const t = new URLSearchParams(location.search).get('track'); if (t) setTimeout(() => { openTrack(); $('#tcode').value = t.trim(); $('#tgo').click(); }, 1200); })();
