@@ -32,11 +32,7 @@ async function enter(user) {
   $('#authBox').style.display = 'none'; $('#app').style.display = '';
   $('#who').textContent = user.email;
   renderTabs(); renderPanel();
-  if ('Notification' in window && Notification.permission === 'default') {
-    const b = document.createElement('button'); b.className = 'btn ghost sm'; b.textContent = '🔔 تنبيهات الطلبات';
-    b.onclick = async () => { await Notification.requestPermission(); b.remove(); };
-    $('#who').after(b);
-  }
+  setupPush();
   setInterval(pollOrders, 15000);
 }
 
@@ -65,6 +61,28 @@ async function pollOrders() {
     lastNewCount = count;
     const bdg = $('#ordBdg'); if (bdg) { bdg.style.display = count ? '' : 'none'; bdg.textContent = count; }
   }
+}
+const VAPID_PUBLIC = 'BEWzLd2s55hS45sVFb2esIJ18Es3ceGNr8fKqSkg5KxSOtgKhNfqadxMwE8zpM7Y-fIP6eFxhs4eC5aqHBvgx2s';
+function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); }
+async function setupPush() {
+  const box = document.createElement('button'); box.className = 'btn ghost sm'; $('#who').after(box);
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { box.textContent = 'الإشعارات غير مدعومة على هذا المتصفح'; box.disabled = true; return; }
+  const reg = await navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready);
+  const cur = await reg.pushManager.getSubscription();
+  if (cur && Notification.permission === 'granted') { await saveSub(cur); box.textContent = '🔔 الإشعارات مفعّلة'; box.disabled = true; return; }
+  box.textContent = '🔔 تفعيل إشعارات الطلبات';
+  box.onclick = async () => {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { toast('لازم تسمح بالإشعارات من إعدادات المتصفح'); return; }
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) });
+      await saveSub(sub); box.textContent = '🔔 الإشعارات مفعّلة'; box.disabled = true; toast('تم تفعيل الإشعارات ✓');
+    } catch (e) { console.error(e); toast('تعذر تفعيل الإشعارات'); }
+  };
+}
+async function saveSub(sub) {
+  const j = sub.toJSON();
+  await sb.from('push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: me.id }, { onConflict: 'endpoint' });
 }
 function notifyNew(n) {
   toast('طلب جديد وصل! 🔔');
