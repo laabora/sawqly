@@ -40,7 +40,7 @@ h2.pt{color:var(--teal-d);font-size:1.05rem;margin-bottom:12px;display:flex;alig
 .muted{color:var(--muted);font-size:.85rem}
 </style>
 <script defer src="assets/supabase.min.js"></script>
-<link rel="icon" href="assets/favicon-32.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="theme-color" content="#5b2a9e">
+<link rel="icon" href="assets/favicon-32.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="theme-color" content="#5b2a9e"><link rel="manifest" href="admin.webmanifest">
 </head>
 <body>
 <div class="wrap">
@@ -51,6 +51,7 @@ h2.pt{color:var(--teal-d);font-size:1.05rem;margin-bottom:12px;display:flex;alig
     <button class="submit" id="loginBtn">تسجيل الدخول</button>
     <button class="btn ghost" id="signupBtn" style="width:100%;margin-top:8px">إنشاء حساب مشرف جديد</button>
     <div class="err" id="authErr"></div>
+    <button class="btn ghost" id="admInstall" style="width:100%;margin-top:8px;display:none">📲 تثبيت لوحة الإدارة كتطبيق</button>
     <div class="hint">إنشاء الحساب متاح فقط للإيميلات اللي المشرف الرئيسي أضافها مسبقًا.</div>
   </div>
 
@@ -69,6 +70,6 @@ h2.pt{color:var(--teal-d);font-size:1.05rem;margin-bottom:12px;display:flex;alig
 </div>
 <div class="toast" id="toast"></div>
 <script defer src="assets/config.js"></script>
-<script defer src="assets/admin.js?v=10"></script>
+<script defer src="assets/admin.js?v=11"></script>
 </body>
 </html>
