@@ -96,6 +96,7 @@ function renderGrid() {
       title = sims.length ? 'لا توجد نتائج مطابقة تمامًا — منتجات مشابهة:' : 'لا توجد منتجات مطابقة لبحثك';
     }
   }
+  list = applySort(list);
   simT.style.display = title ? '' : 'none'; simT.textContent = title;
   if (!list.length) {
     grid.innerHTML = `<div class="empty">${state.onlyFavs ? 'لسه ما ضفتش منتجات للمفضلة. اضغط على ❤️ في أي منتج.' : state.products.length ? 'لا توجد منتجات هنا حاليًا' : 'المنتجات قادمة قريبًا بإذن الله 🛍️'}</div>`;
@@ -216,7 +217,8 @@ function openProduct(id) {
     ${(p.colors || []).length ? `<select class="opt" id="mcl-${p.id}"><option value="">اختر اللون</option>${p.colors.map(s => `<option>${esc(s)}</option>`).join('')}</select>` : ''}
     <div class="actions"><button class="btn-add" onclick="addCart('${p.id}','m')">أضف للسلة</button><button class="btn-buy" onclick="buyNow('${p.id}','m')">اشترِ الآن</button></div>
     ${state.wa.length ? `<button class="btn-wa" onclick="waOrder('${p.id}','m')">📱 اطلب عبر واتساب</button>` : ''}
-    <button class="btn-wa" style="margin-top:6px" onclick="shareProduct('${p.id}')">🔗 مشاركة المنتج</button></div>`;
+    <button class="btn-wa" style="margin-top:6px" onclick="shareProduct('${p.id}')">🔗 مشاركة المنتج</button>
+    <div class="askrow"><button onclick="openInquiry('${p.id}','ask')">💬 اسأل عن المنتج</button><button onclick="openInquiry('${p.id}','notify')">🔔 نبّهني لما يتوفر</button></div></div>`;
 }
 /* cart suggestions */
 const sugCache = {};
@@ -476,3 +478,40 @@ load();
       : `<li>افتح المتجر في متصفح <b>Chrome</b>.</li><li>اضغط ⋮ (القائمة) فوق.</li><li>اختر <b>تثبيت التطبيق</b> أو <b>إضافة إلى الشاشة الرئيسية</b>.</li>`) + `</ol><button class="submit" onclick="closeModal()">تمام</button>`;
   };
 })();
+
+/* sort + price filter */
+function applySort(list) {
+  const mn = parseFloat($('#pmin').value), mx = parseFloat($('#pmax').value), s = $('#sortSel').value;
+  const pr = p => Number(p.effective_price != null ? p.effective_price : p.price);
+  let l = list.filter(p => (isNaN(mn) || pr(p) >= mn) && (isNaN(mx) || pr(p) <= mx));
+  if (s === 'new') l.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  else if (s === 'pa') l.sort((a, b) => pr(a) - pr(b));
+  else if (s === 'pd') l.sort((a, b) => pr(b) - pr(a));
+  else if (s === 'rt') { const r = p => (state.ratings[p.id] ? Number(state.ratings[p.id].avg_rating) : 0), c = p => (state.ratings[p.id] ? Number(state.ratings[p.id].cnt || 0) : 0); l.sort((a, b) => r(b) - r(a) || c(b) - c(a)); }
+  return l;
+}
+['#sortSel', '#pmin', '#pmax'].forEach(s => $(s).addEventListener('input', () => renderGrid()));
+/* dark mode */
+function setTheme(d) { document.body.classList.toggle('dark', d); $('#themeBtn').textContent = d ? '☀️' : '🌙'; try { localStorage.setItem('vx_theme', d ? 'dark' : 'light'); } catch (e) {} const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#2f1060' : '#5b2a9e'; }
+$('#themeBtn').onclick = () => setTheme(!document.body.classList.contains('dark'));
+$('#themeBtn').textContent = document.body.classList.contains('dark') ? '☀️' : '🌙';
+/* ask / notify */
+function openInquiry(id, kind) {
+  const p = state.products.find(x => x.id === id); if (!p) return;
+  $('#modalBody').innerHTML = `<div class="fm"><h2>${kind === 'ask' ? '💬 اسأل عن' : '🔔 نبّهني لما يتوفر'} ${esc(p.name)}</h2>
+    <p class="muted2" style="font-size:.85rem">${kind === 'ask' ? 'اكتب سؤالك وهنرد عليك على رقمك.' : 'سيب رقمك وهنكلمك أول ما المنتج يتوفر.'}</p>
+    <label>الاسم</label><input id="iqn" maxlength="80">
+    <label>رقم الموبايل</label><input id="iqp" type="tel" inputmode="tel" maxlength="20" style="direction:ltr;text-align:right" placeholder="01xxxxxxxxx">
+    ${kind === 'ask' ? '<label>سؤالك</label><textarea id="iqm" rows="3" maxlength="500"></textarea>' : ''}
+    <button class="submit" id="iqs" style="margin-top:14px">إرسال</button></div>`;
+  $('#iqs').onclick = async () => {
+    const name = $('#iqn').value.trim(), phone = $('#iqp').value.trim(), message = kind === 'ask' ? $('#iqm').value.trim() : '';
+    if (!name) { toast('اكتب اسمك'); return; }
+    if (!/^\+?[0-9\s-]{8,16}$/.test(phone)) { toast('اكتب رقم موبايل صحيح'); return; }
+    if (kind === 'ask' && !message) { toast('اكتب سؤالك'); return; }
+    $('#iqs').disabled = true;
+    const { error } = await sb.from('inquiries').insert({ product_id: p.id, product_name: p.name, kind, name, phone, message: message || null });
+    if (error) { console.error(error); toast('حدث خطأ، حاول مرة أخرى'); $('#iqs').disabled = false; return; }
+    $('#modalBody').innerHTML = `<div class="success"><div class="big">✅</div><h2>وصلت رسالتك</h2><p>هنتواصل معاك على الرقم اللي كتبته.</p><button class="submit" onclick="closeModal()">تم</button></div>`;
+  };
+}
