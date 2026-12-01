@@ -4,8 +4,8 @@ const egp = n => (Math.round(n * 100) / 100).toLocaleString('en-EG') + ' ج.م';
 const esc = s => (s == null ? '' : String(s)).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 2400); }
 
-let me = null, tab = 'orders', lastNewCount = 0;
-const TABS = [['orders','الطلبات'],['stats','الإحصائيات'],['products','المنتجات'],['cats','الأقسام'],['payments','أرقام التحويل'],['wa','أرقام الواتساب'],['coupons','الكوبونات'],['settings','الشحن'],['admins','المشرفون']];
+let me = null, tab = 'orders', lastNewCount = null;
+const TABS = [['orders','الطلبات'],['stats','الإحصائيات'],['products','المنتجات'],['cats','الأقسام'],['payments','أرقام التحويل'],['wa','أرقام الواتساب'],['coupons','الكوبونات'],['banners','العروض'],['reviews','التقييمات'],['pages','الصفحات'],['settings','الشحن'],['admins','المشرفون']];
 
 async function showInviteHint() {}
 async function notAdminMsg() {
@@ -32,6 +32,11 @@ async function enter(user) {
   $('#authBox').style.display = 'none'; $('#app').style.display = '';
   $('#who').textContent = user.email;
   renderTabs(); renderPanel();
+  if ('Notification' in window && Notification.permission === 'default') {
+    const b = document.createElement('button'); b.className = 'btn ghost sm'; b.textContent = '🔔 تنبيهات الطلبات';
+    b.onclick = async () => { await Notification.requestPermission(); b.remove(); };
+    $('#who').after(b);
+  }
   setInterval(pollOrders, 15000);
 }
 
@@ -52,7 +57,19 @@ $('#signupBtn').onclick = async () => {
 };
 $('#logout').onclick = () => sb.auth.signOut();
 
-async function pollOrders() { if (tab === 'orders') renderPanel(true); }
+async function pollOrders() {
+  if (tab === 'orders') return renderPanel(true);
+  const { count } = await sb.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'new');
+  if (count != null) {
+    if (lastNewCount !== null && count > lastNewCount) notifyNew(count);
+    lastNewCount = count;
+    const bdg = $('#ordBdg'); if (bdg) { bdg.style.display = count ? '' : 'none'; bdg.textContent = count; }
+  }
+}
+function notifyNew(n) {
+  toast('طلب جديد وصل! 🔔');
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Vexora: طلب جديد 🔔', { body: 'عندك ' + n + ' طلب جديد في انتظار المراجعة', icon: 'assets/icon-192.png' }); } catch (e) {}
+}
 
 function renderTabs() {
   $('#tabs').innerHTML = TABS.map(([id, name]) =>
@@ -65,6 +82,9 @@ async function renderPanel(quiet) {
   if (tab === 'products') return renderProducts();
   if (tab === 'stats') return renderStats();
   if (tab === 'coupons') return renderCoupons();
+  if (tab === 'banners') return renderBanners();
+  if (tab === 'reviews') return renderReviews();
+  if (tab === 'pages') return renderPages();
   if (tab === 'settings') return renderSettings();
   if (tab === 'cats') return renderSimple('categories', 'name_ar', 'الأقسام', 'اسم القسم');
   if (tab === 'payments') return renderPayments();
@@ -80,7 +100,8 @@ async function renderOrders(quiet) {
   const newCount = (orders || []).filter(o => o.status === 'new').length;
   const bdg = $('#ordBdg');
   if (bdg) { bdg.style.display = newCount ? '' : 'none'; bdg.textContent = newCount; }
-  if (!quiet && newCount > lastNewCount) { const n = (orders || []).find(o => o.status === 'new'); toast('طلب جديد وصل! 🔔' + (n ? (n.payment_method === 'cod' ? ' — الدفع عند الاستلام' : ' — دفع أونلاين') : '')); }
+  if (lastNewCount !== null && newCount > lastNewCount) notifyNew(newCount);
+  if (false) { const n = (orders || []).find(o => o.status === 'new'); toast('طلب جديد وصل! 🔔' + (n ? (n.payment_method === 'cod' ? ' — الدفع عند الاستلام' : ' — دفع أونلاين') : '')); }
   lastNewCount = newCount;
   $('#panel').innerHTML = `<h2 class="pt">الطلبات (${(orders || []).length})</h2>` + ((orders || []).length ? orders.map(o => `
     <div class="row" style="align-items:flex-start">
@@ -145,6 +166,62 @@ async function renderCoupons() {
 }
 window.togC = async (code, active) => { await sb.from('coupons').update({ active }).eq('code', code); renderCoupons(); };
 window.delC = async code => { if (confirm('حذف الكوبون؟')) { await sb.from('coupons').delete().eq('code', code); renderCoupons(); } };
+
+/* ---------- banners ---------- */
+async function renderBanners() {
+  const { data: rows } = await sb.from('banners').select('*').order('sort').order('created_at');
+  $('#panel').innerHTML = `<h2 class="pt">بانرات العروض (بتتغير تلقائي في الرئيسية)</h2>
+    <div class="panel" style="background:var(--cream);margin-bottom:14px">
+      <div class="f"><label>عنوان العرض</label><input id="bt" maxlength="60" placeholder="مثال: خصم 20% على الملابس"></div>
+      <div class="f"><label>سطر توضيحي (اختياري)</label><input id="bs" maxlength="90"></div>
+      <div class="f"><label>صورة خلفية (اختياري)</label><input id="bimg" type="file" accept="image/*"></div>
+      <button class="btn coral" id="addB">إضافة العرض</button></div>
+    ${(rows || []).map(b => `<div class="row"><div class="th2">${b.image_url ? `<img src="${b.image_url}">` : '🎁'}</div><div class="grow"><b>${esc(b.title)}</b><div class="muted">${esc(b.subtitle || '')}${b.active ? '' : ' (متوقف)'}</div></div>
+      <button class="btn ghost sm" onclick="togB('${b.id}',${!b.active})">${b.active ? 'إيقاف' : 'تفعيل'}</button>
+      <button class="btn danger sm" onclick="delB('${b.id}')">حذف</button></div>`).join('') || '<div class="empty">لا توجد عروض</div>'}`;
+  $('#addB').onclick = async () => {
+    const title = $('#bt').value.trim(); if (!title) { toast('اكتب عنوان العرض'); return; }
+    let image_url = null; const file = $('#bimg').files[0];
+    if (file) {
+      const path = `banner-${Date.now()}-${Math.random().toString(36).slice(2)}.${(file.name.split('.').pop() || 'jpg').toLowerCase()}`;
+      const { error } = await sb.storage.from('product-images').upload(path, file, { contentType: file.type });
+      if (error) { toast('فشل رفع الصورة'); return; }
+      image_url = SUPABASE_URL + '/storage/v1/object/public/product-images/' + path;
+    }
+    const { error } = await sb.from('banners').insert({ title, subtitle: $('#bs').value.trim() || null, image_url });
+    toast(error ? 'حدث خطأ' : 'تمت الإضافة ✓'); renderBanners();
+  };
+}
+window.togB = async (id, active) => { await sb.from('banners').update({ active }).eq('id', id); renderBanners(); };
+window.delB = async id => { if (confirm('حذف العرض؟')) { await sb.from('banners').delete().eq('id', id); renderBanners(); } };
+
+/* ---------- reviews ---------- */
+async function renderReviews() {
+  const [{ data: rows }, { data: prods }] = await Promise.all([
+    sb.from('reviews').select('*').order('created_at', { ascending: false }).limit(200),
+    sb.from('products_public').select('id,name'),
+  ]);
+  const nm = {}; (prods || []).forEach(p => nm[p.id] = p.name);
+  $('#panel').innerHTML = `<h2 class="pt">تقييمات العملاء (${(rows || []).length})</h2>` + ((rows || []).map(r => `<div class="row"><div class="grow"><b>${esc(r.name)}</b> <span style="color:#f5a623">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span> <span class="muted">· ${esc(nm[r.product_id] || '')}${r.hidden ? ' · (مخفي)' : ''}</span>
+    ${r.comment ? `<div>${esc(r.comment)}</div>` : ''}</div>
+    <button class="btn ghost sm" onclick="hideR('${r.id}',${!r.hidden})">${r.hidden ? 'إظهار' : 'إخفاء'}</button>
+    <button class="btn danger sm" onclick="delR('${r.id}')">حذف</button></div>`).join('') || '<div class="empty">لا توجد تقييمات بعد</div>');
+}
+window.hideR = async (id, hidden) => { await sb.from('reviews').update({ hidden }).eq('id', id); renderReviews(); };
+window.delR = async id => { if (confirm('حذف التقييم نهائيًا؟')) { await sb.from('reviews').delete().eq('id', id); renderReviews(); } };
+
+/* ---------- info pages ---------- */
+async function renderPages() {
+  const { data: rows } = await sb.from('pages').select('*').order('slug');
+  $('#panel').innerHTML = `<h2 class="pt">الصفحات (من نحن / سياسة الاسترجاع)</h2><div class="muted" style="margin-bottom:10px">النصوص الحالية مؤقتة. عدّلها بصياغتك.</div>` + (rows || []).map(g => `<div class="panel" style="background:var(--cream);margin-bottom:12px">
+    <div class="f"><label>العنوان</label><input id="pt-${g.slug}" value="${esc(g.title)}"></div>
+    <div class="f"><label>النص</label><textarea id="pb-${g.slug}" rows="7">${esc(g.body)}</textarea></div>
+    <button class="btn coral" onclick="saveG('${g.slug}')">حفظ</button></div>`).join('');
+}
+window.saveG = async slug => {
+  const { error } = await sb.from('pages').update({ title: $('#pt-' + slug).value.trim() || 'صفحة', body: $('#pb-' + slug).value, updated_at: new Date().toISOString() }).eq('slug', slug);
+  toast(error ? 'تعذر الحفظ' : 'تم الحفظ ✓');
+};
 
 /* ---------- shipping settings ---------- */
 async function renderSettings() {
