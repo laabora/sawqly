@@ -152,6 +152,13 @@ function openCheckout() {
     <div class="f"><label>الشارع</label><input id="bstreet" placeholder="اسم الشارع"></div>
     <div class="f"><label>العمارة / رقم المبنى والشقة</label><input id="bbuilding" placeholder="مثال: عمارة 5، الدور الثالث، شقة 9"></div>
     <div class="f"><label>أقرب علامة مميزة</label><input id="blandmark" placeholder="مثال: بجوار مسجد النور"></div>
+    <label style="font-weight:800;font-size:.9rem">طريقة الدفع:</label>
+    <div class="paychoice">
+      <label class="pc on" id="pcCod"><input type="radio" name="pm" value="cod" checked> 💵 الدفع عند الاستلام</label>
+      <label class="pc" id="pcOn"><input type="radio" name="pm" value="online"> 📲 الدفع أونلاين (تحويل)</label>
+    </div>
+    <div class="notice" id="codNote">هتدفع <b>${egp(cartTotal())}</b> كاش للمندوب عند استلام الطلب.</div>
+    <div id="onlineBox" style="display:none">
     <label style="font-weight:800;font-size:.9rem">حوّل إجمالي الطلب <b style="color:var(--coral-d)">${egp(cartTotal())}</b> على أي رقم من:</label>
     <div class="paylist">${state.payments.map(p => `
       <div class="payrow"><span class="lbl">${esc(p.label)}</span><span class="num">${esc(p.number)}</span>
@@ -159,7 +166,13 @@ function openCheckout() {
     <div class="f"><label>صورة إثبات التحويل (سكرين شوت)</label>
       <div class="up" id="upBox">اضغط لاختيار الصورة 📷<input type="file" id="proof" accept="image/*" hidden></div></div>
     <div class="notice">تأكد أن المبلغ المحوَّل مطابق للإجمالي المعروض شاملًا أي خصم. الطلب لن يُعتمد بدون إثبات التحويل.</div>
+    </div>
     <button class="submit" id="submitOrder">تأكيد الطلب</button>`;
+  document.querySelectorAll('input[name=pm]').forEach(r => r.onchange = () => {
+    const on = document.querySelector('input[name=pm]:checked').value === 'online';
+    $('#onlineBox').style.display = on ? '' : 'none'; $('#codNote').style.display = on ? 'none' : '';
+    $('#pcOn').classList.toggle('on', on); $('#pcCod').classList.toggle('on', !on);
+  });
   const up = $('#upBox'), inp = $('#proof');
   up.onclick = () => inp.click();
   inp.onchange = () => {
@@ -186,16 +199,20 @@ async function submitOrder() {
         building = $('#bbuilding').value.trim(), landmark = $('#blandmark').value.trim();
   if (!name) { toast('اكتب اسمك أولًا'); return; }
   if (!gov || !area || !street || !building || !landmark) { toast('اكتب عنوان التسليم كاملًا بالتفصيل'); return; }
-  if (!proofFile) { toast('ارفع صورة إثبات التحويل'); return; }
+  const pm = document.querySelector('input[name=pm]:checked').value;
+  if (pm === 'online' && !proofFile) { toast('ارفع صورة إثبات التحويل'); return; }
   const btn = $('#submitOrder'); btn.disabled = true; btn.textContent = 'جاري إرسال الطلب...';
   try {
-    const ext = (proofFile.name.split('.').pop() || 'jpg').toLowerCase();
-    const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-    const { error: upErr } = await sb.storage.from('order-proofs').upload(path, proofFile, { contentType: proofFile.type });
-    if (upErr) throw upErr;
-    const proofUrl = SUPABASE_URL + '/storage/v1/object/public/order-proofs/' + path;
+    let proofUrl = null;
+    if (pm === 'online') {
+      const ext = (proofFile.name.split('.').pop() || 'jpg').toLowerCase();
+      const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+      const { error: upErr } = await sb.storage.from('order-proofs').upload(path, proofFile, { contentType: proofFile.type });
+      if (upErr) throw upErr;
+      proofUrl = SUPABASE_URL + '/storage/v1/object/public/order-proofs/' + path;
+    }
     const orderId = crypto.randomUUID();
-    const { error: oErr } = await sb.from('orders').insert({ id: orderId, buyer_name: name, buyer_phone: phone, proof_url: proofUrl, address_gov: gov, address_area: area, address_street: street, address_building: building, address_landmark: landmark });
+    const { error: oErr } = await sb.from('orders').insert({ id: orderId, buyer_name: name, buyer_phone: phone, proof_url: proofUrl, payment_method: pm, address_gov: gov, address_area: area, address_street: street, address_building: building, address_landmark: landmark });
     if (oErr) throw oErr;
     const items = cartItems().map(({ p, qty }) => ({ order_id: orderId, product_id: p.id, qty }));
     const { error: iErr } = await sb.from('order_items').insert(items);
@@ -203,7 +220,7 @@ async function submitOrder() {
     state.cart = {}; saveCart();
     $('#modalBody').innerHTML = `
       <div class="success"><div class="big">✅</div><h2>تم استلام طلبك!</h2>
-      <p>سيراجع المشرفون إثبات التحويل وسيتم تأكيد طلبك. رقم الطلب:<br><b style="direction:ltr">${orderId.slice(0, 8)}</b></p>
+      <p>${pm === 'cod' ? 'هيتواصل معاك فريقنا لتأكيد الطلب، وتدفع كاش عند الاستلام.' : 'سيراجع المشرفون إثبات التحويل وسيتم تأكيد طلبك.'} رقم الطلب:<br><b style="direction:ltr">${orderId.slice(0, 8)}</b></p>
       <button class="submit" onclick="closeModal()">تم</button></div>`;
   } catch (e) {
     console.error(e);
