@@ -94,3 +94,5 @@ footer .wa a{background:rgba(255,255,255,.1);color:#fff;text-decoration:none;bor
 .similar-title{max-width:1200px;margin:0 auto;padding:0 16px 8px;color:var(--muted);font-size:.95rem;font-weight:700}
 .toast{position:fixed;bottom:24px;right:50%;transform:translateX(50%);background:var(--teal-d);color:#fff;border-radius:12px;padding:10px 22px;font-weight:700;z-index:200;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+
+.paychoice{display:flex;gap:8px;margin:6px 0 10px}.paychoice .pc{flex:1;border:2px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;font-weight:800;font-size:.88rem;cursor:pointer;background:#fff}.paychoice .pc.on{border-color:var(--teal);background:#f1eaf9;color:var(--teal-d)}.paychoice input{display:none}
