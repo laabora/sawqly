@@ -7,7 +7,7 @@
 <meta name="description" content="Vexora - متجر إلكتروني: ملابس، أدوات منزلية، أدوات طبية وأكثر. اطلب أونلاين وادفع بالتحويل.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="assets/app.css?v=5">
+<link rel="stylesheet" href="assets/app.css?v=6">
 <script defer src="assets/supabase.min.js"></script>
 <link rel="icon" href="assets/favicon-32.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="theme-color" content="#5b2a9e">
 </head>
@@ -31,9 +31,11 @@
   </div>
 </section>
 
+<div id="banners"></div>
 <div class="trackrow"><button class="trackBtn">📦 تتبع طلبك</button></div>
 <div class="cats" id="cats"></div>
 <div class="similar-title" id="simTitle" style="display:none"></div>
+<div class="homewrap" id="home"></div>
 <main class="grid" id="grid"></main>
 
 <div class="overlay" id="overlay"></div>
@@ -56,12 +58,12 @@
 <footer>
   <div style="font-weight:900;color:#fff;font-size:1.1rem">Vexora</div>
   <div class="wa" id="waList"></div>
-  <div><button class="trackBtn flink">📦 تتبع طلبك</button></div>
+  <div><button class="trackBtn flink">📦 تتبع طلبك</button> <button class="flink" data-page="about">من نحن</button> <button class="flink" data-page="returns">سياسة الاسترجاع</button></div>
   <div>تواصل معنا على واتساب لأي استفسار</div>
   <div style="margin-top:8px;opacity:.6">© Vexora</div>
 </footer>
 
 <script defer src="assets/config.js"></script>
-<script defer src="assets/app.js?v=4"></script>
+<script defer src="assets/app.js?v=5"></script>
 </body>
 </html>
