@@ -5,7 +5,7 @@ const esc = s => (s == null ? '' : String(s)).replace(/[&<>"']/g, c => ({'&':'&a
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 2400); }
 
 let me = null, tab = 'orders', lastNewCount = 0;
-const TABS = [['orders','الطلبات'],['products','المنتجات'],['cats','الأقسام'],['payments','أرقام التحويل'],['wa','أرقام الواتساب'],['admins','المشرفون']];
+const TABS = [['orders','الطلبات'],['stats','الإحصائيات'],['products','المنتجات'],['cats','الأقسام'],['payments','أرقام التحويل'],['wa','أرقام الواتساب'],['coupons','الكوبونات'],['settings','الشحن'],['admins','المشرفون']];
 
 async function showInviteHint() {}
 async function notAdminMsg() {
@@ -63,6 +63,9 @@ function renderTabs() {
 async function renderPanel(quiet) {
   if (tab === 'orders') return renderOrders(quiet);
   if (tab === 'products') return renderProducts();
+  if (tab === 'stats') return renderStats();
+  if (tab === 'coupons') return renderCoupons();
+  if (tab === 'settings') return renderSettings();
   if (tab === 'cats') return renderSimple('categories', 'name_ar', 'الأقسام', 'اسم القسم');
   if (tab === 'payments') return renderPayments();
   if (tab === 'wa') return renderSimple('whatsapp_numbers', 'number', 'أرقام الواتساب', 'الرقم', true);
@@ -82,20 +85,80 @@ async function renderOrders(quiet) {
   $('#panel').innerHTML = `<h2 class="pt">الطلبات (${(orders || []).length})</h2>` + ((orders || []).length ? orders.map(o => `
     <div class="row" style="align-items:flex-start">
       <div class="grow">
-        <div><b class="${o.status === 'new' ? 'new' : 'done-txt'}">${esc(o.buyer_name)}</b>
+        <div><b class="${o.status === 'new' ? 'new' : (o.status === 'delivered' ? 'done-txt' : '')}">${esc(o.buyer_name)}</b>
           ${o.buyer_phone ? `<span class="muted" style="direction:ltr"> ${esc(o.buyer_phone)}</span>` : ''}
           <span class="muted"> · ${new Date(o.created_at).toLocaleString('ar-EG')}</span></div>
-        <div class="muted">${(byOrder[o.id] || []).map(i => `${esc(i.name_snapshot)} × ${i.qty} (${egp(i.unit_price)})`).join('، ')}</div>
-        <div><b>${egp(o.total)}</b> · <span class="badge" style="background:${o.payment_method === 'cod' ? '#ff8a1f' : '#5b2a9e'}">${o.payment_method === 'cod' ? '💵 دفع عند الاستلام' : '📲 دفع أونلاين'}</span> ${o.proof_url ? `· <a class="prooflink" href="${o.proof_url}" target="_blank">📷 صورة التحويل</a>` : ''}</div>
+        <div class="muted">${(byOrder[o.id] || []).map(i => `${esc(i.name_snapshot)}${i.size ? ' · مقاس ' + esc(i.size) : ''}${i.color ? ' · لون ' + esc(i.color) : ''} × ${i.qty} (${egp(i.unit_price)})`).join('، ')}</div>
+        ${Number(o.discount_amount) > 0 || Number(o.shipping_fee) > 0 ? `<div class="muted">المنتجات ${egp(o.subtotal)}${Number(o.discount_amount) > 0 ? ` · كوبون ${esc(o.coupon_code || '')}: −${egp(o.discount_amount)}` : ''}${Number(o.shipping_fee) > 0 ? ` · شحن ${egp(o.shipping_fee)}` : ''}</div>` : ''}
+        <div>الإجمالي: <b>${egp(o.total)}</b> · <span class="badge" style="background:${o.payment_method === 'cod' ? '#ff8a1f' : '#5b2a9e'}">${o.payment_method === 'cod' ? '💵 دفع عند الاستلام' : '📲 دفع أونلاين'}</span> ${o.proof_url ? `· <a class="prooflink" href="${o.proof_url}" target="_blank">📷 صورة التحويل</a>` : ''}</div>
         ${o.address_gov ? `<div class="muted">📍 ${esc(o.address_gov)} — ${esc(o.address_area || '')} — ${esc(o.address_street || '')} — ${esc(o.address_building || '')} — علامة: ${esc(o.address_landmark || '')}</div>` : ''}
       </div>
-      ${o.status === 'new'
-        ? `<button class="btn sm" onclick="markDone('${o.id}')">تم التأكيد ✓</button>`
-        : `<button class="btn ghost sm" onclick="markNew('${o.id}')">إعادة كجديد</button>`}
+      <select class="stsel" onchange="setStatus('${o.id}', this.value)">${STATUSES.map(([v, n]) => `<option value="${v}"${(o.status === v || (o.status === 'done' && v === 'prepared')) ? ' selected' : ''}>${n}</option>`).join('')}</select>
     </div>`).join('') : '<div class="empty">لا توجد طلبات بعد</div>');
 }
-window.markDone = async id => { await sb.from('orders').update({ status: 'done' }).eq('id', id); renderPanel(); };
-window.markNew = async id => { await sb.from('orders').update({ status: 'new' }).eq('id', id); renderPanel(); };
+const STATUSES = [['new', 'جديد'], ['prepared', 'قيد التجهيز'], ['shipping', 'في الطريق'], ['delivered', 'تم التسليم']];
+window.setStatus = async (id, status) => { const { error } = await sb.from('orders').update({ status }).eq('id', id); toast(error ? 'تعذر تغيير الحالة' : 'تم تحديث الحالة ✓'); renderPanel(true); };
+
+/* ---------- stats ---------- */
+async function renderStats() {
+  const [{ data: orders }, { data: items }] = await Promise.all([
+    sb.from('orders').select('id,total,status,created_at').limit(5000),
+    sb.from('order_items').select('order_id,name_snapshot,qty').limit(20000),
+  ]);
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const today = (orders || []).filter(o => new Date(o.created_at) >= start);
+  const sum = a => a.reduce((s, o) => s + Number(o.total), 0);
+  const ids = new Set((orders || []).map(o => o.id)), qty = {};
+  (items || []).filter(i => ids.has(i.order_id)).forEach(i => { qty[i.name_snapshot] = (qty[i.name_snapshot] || 0) + i.qty; });
+  const best = Object.entries(qty).sort((a, b) => b[1] - a[1])[0];
+  const box = (t, v, s) => `<div class="stat"><div class="muted">${t}</div><div class="sv">${v}</div>${s ? `<div class="muted">${s}</div>` : ''}</div>`;
+  $('#panel').innerHTML = `<h2 class="pt">الإحصائيات</h2><div class="statgrid">
+    ${box('مبيعات اليوم', egp(sum(today)), today.length + ' طلب')}
+    ${box('طلبات اليوم', today.length, '')}
+    ${box('إجمالي الطلبات', (orders || []).length, 'مبيعات: ' + egp(sum(orders || [])))}
+    ${box('الأكثر مبيعًا', best ? esc(best[0]) : '—', best ? best[1] + ' قطعة' : 'لا توجد طلبات بعد')}
+    ${box('طلبات جديدة', (orders || []).filter(o => o.status === 'new').length, 'تحتاج مراجعة')}
+    ${box('تم تسليمها', (orders || []).filter(o => o.status === 'delivered').length, '')}</div>`;
+}
+
+/* ---------- coupons ---------- */
+async function renderCoupons() {
+  const { data: rows } = await sb.from('coupons').select('*').order('created_at', { ascending: false });
+  $('#panel').innerHTML = `<h2 class="pt">كوبونات الخصم</h2>
+    <div class="panel" style="background:var(--cream);margin-bottom:14px"><div class="grid2">
+      <div class="f"><label>كود الكوبون</label><input id="cc" style="direction:ltr" placeholder="مثال: VEX10"></div>
+      <div class="f"><label>نوع الخصم</label><select id="ck"><option value="percent">نسبة %</option><option value="fixed">مبلغ ثابت (ج.م)</option></select></div>
+      <div class="f"><label>قيمة الخصم</label><input id="cv" type="number" min="0" step="0.01" style="direction:ltr"></div>
+      <div class="f"><label>أقل قيمة للطلب (اختياري)</label><input id="cm" type="number" min="0" step="0.01" style="direction:ltr"></div>
+      <div class="f"><label>ينتهي في (اختياري)</label><input id="ce" type="datetime-local"></div></div>
+      <button class="btn coral" id="addC">إضافة الكوبون</button></div>
+    ${(rows || []).map(c => `<div class="row"><div class="grow"><b style="direction:ltr;display:inline-block">${esc(c.code)}</b> · ${c.kind === 'percent' ? c.value + '%' : egp(c.value)}${Number(c.min_order) > 0 ? ' · من ' + egp(c.min_order) : ''}${c.expires_at ? ' · ينتهي ' + new Date(c.expires_at).toLocaleDateString('ar-EG') : ''}${c.active ? '' : ' · (متوقف)'}</div>
+      <button class="btn ghost sm" onclick="togC('${esc(c.code)}',${!c.active})">${c.active ? 'إيقاف' : 'تفعيل'}</button>
+      <button class="btn danger sm" onclick="delC('${esc(c.code)}')">حذف</button></div>`).join('') || '<div class="empty">لا توجد كوبونات</div>'}`;
+  $('#addC').onclick = async () => {
+    const code = $('#cc').value.trim(), value = parseFloat($('#cv').value);
+    if (!code || isNaN(value) || value <= 0) { toast('اكتب الكود وقيمة الخصم'); return; }
+    if ($('#ck').value === 'percent' && value > 100) { toast('النسبة لا تزيد عن 100'); return; }
+    const { error } = await sb.from('coupons').insert({ code, kind: $('#ck').value, value, min_order: parseFloat($('#cm').value) || 0, expires_at: $('#ce').value ? new Date($('#ce').value).toISOString() : null });
+    toast(error ? 'الكود موجود بالفعل أو حدث خطأ' : 'تمت الإضافة ✓'); renderCoupons();
+  };
+}
+window.togC = async (code, active) => { await sb.from('coupons').update({ active }).eq('code', code); renderCoupons(); };
+window.delC = async code => { if (confirm('حذف الكوبون؟')) { await sb.from('coupons').delete().eq('code', code); renderCoupons(); } };
+
+/* ---------- shipping settings ---------- */
+async function renderSettings() {
+  const { data: s } = await sb.from('settings').select('*').eq('id', 1).maybeSingle();
+  $('#panel').innerHTML = `<h2 class="pt">إعدادات الشحن</h2><div class="panel" style="background:var(--cream)">
+    <div class="f"><label>سعر الشحن (ج.م) — اكتب 0 للشحن المجاني</label><input id="sf" type="number" min="0" step="0.01" style="direction:ltr" value="${s ? s.shipping_fee : 0}"></div>
+    <div class="f"><label>شحن مجاني عند طلب بقيمة (ج.م) أو أكثر — اتركه فاضي لو مفيش</label><input id="sm" type="number" min="0" step="0.01" style="direction:ltr" value="${s && s.free_shipping_min != null ? s.free_shipping_min : ''}"></div>
+    <button class="btn coral" id="saveS">حفظ</button></div>
+    <div class="muted" style="margin-top:8px">الشحن حاليًا سعر واحد (بداية من كفر الشيخ). الحد الأدنى للشحن المجاني يُحسب بعد خصم الكوبون.</div>`;
+  $('#saveS').onclick = async () => {
+    const { error } = await sb.from('settings').update({ shipping_fee: parseFloat($('#sf').value) || 0, free_shipping_min: $('#sm').value === '' ? null : parseFloat($('#sm').value) }).eq('id', 1);
+    toast(error ? 'تعذر الحفظ' : 'تم الحفظ ✓');
+  };
+}
 
 /* ---------- products ---------- */
 let editId = null, imgFile = null;
@@ -119,6 +182,10 @@ async function renderProducts() {
       </div>
       <div class="f"><label>الوصف</label><textarea id="pdesc" rows="2"></textarea></div>
       <div class="grid2">
+        <div class="f"><label>المقاسات (اختياري، افصل بفاصلة)</label><input id="psizes" placeholder="S, M, L, XL"></div>
+        <div class="f"><label>الألوان (اختياري، افصل بفاصلة)</label><input id="pcolors" placeholder="أحمر, أسود, أبيض"></div>
+      </div>
+      <div class="grid2">
         <div class="f"><label>سعر الخصم (اختياري)</label><input id="pdisc" type="number" min="0" step="0.01" style="direction:ltr"></div>
         <div></div>
         <div class="f"><label>الخصم يبدأ (اختياري)</label><input id="pds" type="datetime-local"></div>
@@ -131,7 +198,7 @@ async function renderProducts() {
       <div class="row">
         <div class="th2">${p.image_url ? `<img src="${p.image_url}">` : '🛍️'}</div>
         <div class="grow"><b>${esc(p.name)}</b> <span class="muted">${esc(p.category_name || '')}</span>
-          <div class="muted">${egp(p.price)}${p.discount_price ? ` → خصم: ${egp(p.discount_price)}` : ''}${p.active ? '' : ' · (مخفي)'}</div></div>
+          <div class="muted">${(p.sizes || []).length ? 'مقاسات: ' + esc(p.sizes.join('/')) + ' · ' : ''}${(p.colors || []).length ? 'ألوان: ' + esc(p.colors.join('/')) + ' · ' : ''}${egp(p.price)}${p.discount_price ? ` → خصم: ${egp(p.discount_price)}` : ''}${p.active ? '' : ' · (مخفي)'}</div></div>
         <button class="btn ghost sm" onclick="editP('${p.id}')">تعديل</button>
         <button class="btn ${p.active ? 'ghost' : ''} sm" onclick="toggleP('${p.id}',${!p.active})">${p.active ? 'إخفاء' : 'إظهار'}</button>
         <button class="btn danger sm" onclick="delP('${p.id}')">حذف</button>
@@ -150,11 +217,13 @@ window.editP = id => {
   $('#pname').value = p.name; $('#pcat').value = p.category_id || '';
   $('#pprice').value = p.price; $('#pdesc').value = p.description || '';
   $('#pdisc').value = p.discount_price ?? '';
+  $('#psizes').value = (p.sizes || []).join(', '); $('#pcolors').value = (p.colors || []).join(', ');
   $('#pds').value = p.discount_starts_at ? toLocal(p.discount_starts_at) : '';
   $('#pde').value = p.discount_ends_at ? toLocal(p.discount_ends_at) : '';
   $('#cancelE').style.display = '';
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
+function splitList(v) { return [...new Set(v.split(/[,،]/).map(x => x.trim()).filter(Boolean))]; }
 function toLocal(iso) { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
 function toIso(v) { return v ? new Date(v).toISOString() : null; }
 
@@ -176,6 +245,7 @@ async function saveProduct() {
     name, price,
     description: $('#pdesc').value.trim(),
     category_id: $('#pcat').value || null,
+    sizes: splitList($('#psizes').value), colors: splitList($('#pcolors').value),
     discount_price: $('#pdisc').value ? parseFloat($('#pdisc').value) : null,
     discount_starts_at: toIso($('#pds').value),
     discount_ends_at: toIso($('#pde').value),
