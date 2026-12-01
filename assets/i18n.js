@@ -153,7 +153,7 @@
       const t = n.nodeValue; if (!/[\u0600-\u06FF]/.test(t)) return;
       const out = tr(t); if (out !== t) { if (!orig.has(n)) orig.set(n, t); n.nodeValue = out; }
     } else if (n.nodeType === 1) {
-      if (/^(SCRIPT|STYLE)$/.test(n.tagName) || n.hasAttribute('data-noi18n')) return;
+      if (/^(SCRIPT|STYLE)$/.test(n.tagName) || n.hasAttribute('data-noi18n') || n.matches('h3,.desc,.pgbody,.mn,.tk,.rv,.cat,.pd h2,.sugt + .hrow .mn')) return;
       ['placeholder', 'aria-label', 'title'].forEach(a => { const v = n.getAttribute(a); if (v && /[\u0600-\u06FF]/.test(v)) { const o = tr(v); if (o !== v) { const m = origAttr.get(n) || {}; m[a] = m[a] || v; origAttr.set(n, m); n.setAttribute(a, o); } } });
       n.childNodes.forEach(node);
     }
