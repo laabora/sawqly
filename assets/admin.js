@@ -77,7 +77,7 @@ async function renderOrders(quiet) {
   const newCount = (orders || []).filter(o => o.status === 'new').length;
   const bdg = $('#ordBdg');
   if (bdg) { bdg.style.display = newCount ? '' : 'none'; bdg.textContent = newCount; }
-  if (!quiet && newCount > lastNewCount) toast('طلب جديد وصل! 🔔');
+  if (!quiet && newCount > lastNewCount) { const n = (orders || []).find(o => o.status === 'new'); toast('طلب جديد وصل! 🔔' + (n ? (n.payment_method === 'cod' ? ' — الدفع عند الاستلام' : ' — دفع أونلاين') : '')); }
   lastNewCount = newCount;
   $('#panel').innerHTML = `<h2 class="pt">الطلبات (${(orders || []).length})</h2>` + ((orders || []).length ? orders.map(o => `
     <div class="row" style="align-items:flex-start">
@@ -86,7 +86,7 @@ async function renderOrders(quiet) {
           ${o.buyer_phone ? `<span class="muted" style="direction:ltr"> ${esc(o.buyer_phone)}</span>` : ''}
           <span class="muted"> · ${new Date(o.created_at).toLocaleString('ar-EG')}</span></div>
         <div class="muted">${(byOrder[o.id] || []).map(i => `${esc(i.name_snapshot)} × ${i.qty} (${egp(i.unit_price)})`).join('، ')}</div>
-        <div><b>${egp(o.total)}</b> ${o.proof_url ? `· <a class="prooflink" href="${o.proof_url}" target="_blank">📷 صورة التحويل</a>` : ''}</div>
+        <div><b>${egp(o.total)}</b> · <span class="badge" style="background:${o.payment_method === 'cod' ? '#ff8a1f' : '#5b2a9e'}">${o.payment_method === 'cod' ? '💵 دفع عند الاستلام' : '📲 دفع أونلاين'}</span> ${o.proof_url ? `· <a class="prooflink" href="${o.proof_url}" target="_blank">📷 صورة التحويل</a>` : ''}</div>
         ${o.address_gov ? `<div class="muted">📍 ${esc(o.address_gov)} — ${esc(o.address_area || '')} — ${esc(o.address_street || '')} — ${esc(o.address_building || '')} — علامة: ${esc(o.address_landmark || '')}</div>` : ''}
       </div>
       ${o.status === 'new'
