@@ -96,3 +96,21 @@ footer .wa a{background:rgba(255,255,255,.1);color:#fff;text-decoration:none;bor
 .toast.on{opacity:1}
 
 .paychoice{display:flex;gap:8px;margin:6px 0 10px}.paychoice .pc{flex:1;border:2px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;font-weight:800;font-size:.88rem;cursor:pointer;background:#fff}.paychoice .pc.on{border-color:var(--teal);background:#f1eaf9;color:var(--teal-d)}.paychoice input{display:none}
+
+.opt{width:100%;margin-top:6px;border:1.5px solid var(--line);border-radius:10px;padding:7px;background:#fff;font-size:.88rem}
+.btn-wa{width:100%;margin-top:6px;background:#25d366;color:#fff;border-radius:10px;padding:7px 0;font-weight:800;font-size:.85rem}
+.muted2{font-size:.78rem;color:var(--muted)}
+.trackrow{max-width:1200px;margin:0 auto;padding:0 16px;text-align:left}
+.trackBtn{background:#fff;border:1.5px solid var(--teal);color:var(--teal);border-radius:20px;padding:6px 16px;font-weight:800;font-size:.88rem}
+.trackBtn.flink{background:none;border-color:rgba(255,255,255,.5);color:#fff;margin-top:8px}
+.cprow{display:flex;gap:8px;margin:6px 0}.cprow input{flex:1;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px}
+.cprow .cp{background:var(--teal);color:#fff;border-radius:10px;padding:0 16px;font-weight:800}
+.sumbox{background:#f6f1fb;border-radius:12px;padding:10px 12px;margin:8px 0 12px;font-size:.92rem}
+.sumbox>div{display:flex;justify-content:space-between;padding:2px 0}.sumbox .tot{border-top:1px solid var(--line);margin-top:4px;padding-top:6px;font-size:1.05rem;font-weight:900;color:var(--teal-d)}
+.steps{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.stp{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#f3f0f7;color:var(--muted);font-weight:700}
+.stp i{font-style:normal;width:26px;height:26px;border-radius:50%;background:#ddd;color:#fff;display:grid;place-items:center;font-size:.85rem}
+.stp.on{background:#f1eaf9;color:var(--teal-d)}.stp.on i{background:var(--teal)}
+
+.stsel{border:1.5px solid var(--line);border-radius:10px;padding:6px;background:#fff;font-weight:700}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#f6f1fb;border-radius:14px;padding:12px}.stat .sv{font-size:1.3rem;font-weight:900;color:var(--teal-d)}
