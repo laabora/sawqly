@@ -7,19 +7,21 @@
 <meta name="description" content="Vexora - متجر إلكتروني: ملابس، أدوات منزلية، أدوات طبية وأكثر. اطلب أونلاين وادفع بالتحويل.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="assets/app.css?v=11">
+<link rel="stylesheet" href="assets/app.css?v=12">
 <script defer src="assets/supabase.min.js"></script>
 <link rel="icon" href="assets/favicon-32.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="theme-color" content="#5b2a9e"><link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
 <script>try{if(localStorage.getItem("vx_theme")==="dark")document.body.classList.add("dark")}catch(e){}</script>
 <div class="installbar" id="installBar" style="display:none"><a class="il" href="install.html">📲 رابط تحميل متجر <bdi>Vexora</bdi></a><button id="installBtn">تثبيت</button></div>
+<div class="ticker" id="ticker" style="display:none"></div>
 <nav class="topbar">
   <a class="logo" href="./"><span class="mark"><img src="assets/logo-mark-96.png" alt="" width="36" height="36"></span> <bdi>Vexora</bdi></a>
   <div class="searchwrap">
     <input id="search" type="search" placeholder="ابحث عن منتج..." autocomplete="off">
     <span class="sicon">🔍</span>
   </div>
+  <button class="themebtn" id="langBtn" aria-label="Language" data-noi18n>EN</button>
   <button class="themebtn" id="themeBtn" aria-label="الوضع الليلي">🌙</button>
   <button class="cartbtn" id="cartBtn">السلة <span class="count" id="cartCount">0</span></button>
 </nav>
@@ -43,6 +45,7 @@
   <span class="lbl">السعر:</span><input id="pmin" type="number" min="0" inputmode="numeric" placeholder="من"><input id="pmax" type="number" min="0" inputmode="numeric" placeholder="إلى">
 </div>
 <div class="similar-title" id="simTitle" style="display:none"></div>
+<div class="homewrap" id="recent"></div>
 <div class="homewrap" id="home"></div>
 <main class="grid" id="grid"></main>
 
@@ -69,10 +72,12 @@
   <div class="wa" id="waList"></div>
   <div><button class="trackBtn flink">📦 تتبع طلبك</button> <button class="flink" data-page="about">من نحن</button> <button class="flink" data-page="returns">سياسة الاسترجاع</button></div>
   <div>تواصل معنا على واتساب لأي استفسار</div>
+  <div style="margin-top:8px"><button class="flink" onclick="shareStore('wa')">🟢 شارك المتجر على واتساب</button> <button class="flink" onclick="shareStore('fb')">🔵 شارك على فيسبوك</button></div>
   <div style="margin-top:8px;opacity:.6">© Vexora</div>
 </footer>
 
 <script defer src="assets/config.js"></script>
-<script defer src="assets/app.js?v=10"></script>
+<script defer src="assets/i18n.js?v=1"></script>
+<script defer src="assets/app.js?v=11"></script>
 </body>
 </html>
