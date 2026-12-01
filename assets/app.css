@@ -186,3 +186,7 @@ body.en{font-family:'Cairo',system-ui,sans-serif}
 .rvph{display:inline-block;border:1.5px dashed var(--teal);color:var(--teal);border-radius:12px;padding:7px 12px;font-weight:700;font-size:.85rem;cursor:pointer}
 .rvimg{max-width:140px;max-height:140px;border-radius:10px;margin-top:6px;cursor:pointer}
 body.dark .rvph{color:#d9c6ff;border-color:#7a55c0}
+
+.remind{position:fixed;bottom:14px;inset-inline:12px;z-index:120;background:var(--teal-d,#2f1060);color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.3);font-weight:700;font-size:.9rem}
+.remind span{flex:1}.remind button{background:var(--coral);color:#fff;border-radius:10px;padding:6px 12px;font-weight:800}.remind #remX{background:transparent;padding:4px 8px}
+body.dark .remind{background:#4a2a8a}
